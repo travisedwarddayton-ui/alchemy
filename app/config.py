@@ -14,7 +14,10 @@ import os
 # default there would put an invented organisation into every classification.
 # Empty means the prompt simply does not name one.
 PRODUCT_NAME = os.getenv("PRODUCT_NAME", "Alchemy")
-PRODUCT_TAGLINE = os.getenv("PRODUCT_TAGLINE", "AI that reaches production")
+# Shown under the word mark. It claims only what is built: the record and the
+# access control. Dates are captured and queryable, nothing watches them yet,
+# so the masthead does not say they are watched. See "What this is for".
+PRODUCT_TAGLINE = os.getenv("PRODUCT_TAGLINE", "What you have, and who can reach it")
 ORG_NAME = os.getenv("ORG_NAME", "").strip()
 ORG_DESCRIPTION = os.getenv("ORG_DESCRIPTION", "").strip()   # one clause, no full stop
 ORG_MARK = (os.getenv("ORG_MARK", "AL").strip() or "AL")[:2]  # the badge in the header

@@ -41,6 +41,34 @@ evidence and lives in the ledger. Anything **deterministic and recomputable**
 lives in DuckDB. MinIO holds bytes and is never authoritative for state. Lose
 DuckDB entirely and it rebuilds from the ledger plus the objects.
 
+## What this is for
+
+A small business misses dates and loses track of who can reach what, because the
+record is spread across tools nobody owns. The cost lands as fines, lapsed
+documents, and decisions made blind.
+
+Three failures, one cause. There is no owned record, so:
+
+* **Dates go missing.** A renewal, a certificate, a notice period and an
+  insurance policy each sit inside a document, in a different tool, and the date
+  is only visible to whoever opens the file.
+* **Nobody can say who can reach what.** Not for people, and now not for the
+  assistants people have started pasting into either.
+* **Decisions are made blind**, because answering an ordinary question means
+  asking three colleagues which file is the current one.
+
+What this does about it, and only this:
+
+| The failure | What is built |
+|---|---|
+| The record is spread across tools nobody owns | One container that ingests any file, extracts it, and holds the result as the system of record. It **is** the warehouse |
+| Nobody can say who can reach what | Policy compiled from the company's own written policy, enforced server side, plus a governance report answering what the assistant reached, what it was refused, and whether the audit chain is intact |
+| Decisions made blind | Governed views and an MCP server, so an ordinary question is asked in plain language against approved data, and every answer carries its provenance |
+| Dates go missing | **Partly.** Every date in every document is extracted as an entity and is queryable today. **Nothing watches them.** There is no due date register, no threshold, and no alert. This is the next thing to build, and until it exists the product does not claim it |
+
+The last row is the honest one. Say it that way to a prospect: the dates are all
+in one place and findable for the first time, and the watch is the next build.
+
 ## Run it
 
 Requires a vLLM (or any OpenAI compatible endpoint) reachable from the container.
@@ -635,6 +663,13 @@ is every file, so use the smallest that holds the schema.
 unreadable file all yield `confidential` + `contains_personal_data: true`.
 
 ## Known limits
+
+**Dates are captured, not watched.** Every date in every document is extracted
+and queryable, and that is already more than most of these businesses have. There
+is no due date register, no threshold and no alert, so nothing here will tell
+anyone that a certificate lapses in three weeks. It is the first thing to build
+and it is not built.
+
 
 - Embeddings need an OpenAI compatible embeddings endpoint. `ENABLE_EMBEDDINGS=0`
   in compose; `semantic_search` falls back to keyword and says so.

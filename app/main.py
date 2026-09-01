@@ -168,7 +168,13 @@ async def _actor_context(request: Request, call_next):
         return await call_next(request)
 
 
-app.mount("/static", StaticFiles(directory=os.path.join(HERE, "static")), name="static")
+# Mounted only if it is there. In the repo this was cloned from `app/static`
+# was an EMPTY, UNTRACKED directory, so a clone of the tracked files had no such
+# path and the app refused to boot over a mount point holding zero files. Drop an
+# asset in and it is served from the next start.
+_STATIC = os.path.join(HERE, "static")
+if os.path.isdir(_STATIC):
+    app.mount("/static", StaticFiles(directory=_STATIC), name="static")
 
 # Single worker: DuckDB is single writer and the GPU is a shared resource, so
 # serialising ingestion is correct rather than merely convenient.
