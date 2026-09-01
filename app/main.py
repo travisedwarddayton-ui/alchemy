@@ -338,6 +338,7 @@ def index(request: Request):
         "brands": config.BRANDS,
         "session": sess,
         "google_configured": google_auth.enabled(),
+        "redirect_uri": google_auth.redirect_uri(),
         "tenant": lake.tenant(),
         "tenant_label": ("Workspace domain" if lake.tenant().startswith("d-")
                          else "Personal" if lake.tenant().startswith("u-")
