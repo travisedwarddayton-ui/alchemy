@@ -11,7 +11,7 @@ sys.path.insert(0, "/srv")
 # a directory this process creates, so there is no production path for it to
 # name even if the environment says otherwise.
 import tempfile
-_SANDBOX = tempfile.mkdtemp(prefix="pfg-fork-test-")
+_SANDBOX = tempfile.mkdtemp(prefix="alchemy-fork-test-")
 os.environ["LEDGER_PATH"] = os.path.join(_SANDBOX, "fork_test.db")
 from app import ledger
 

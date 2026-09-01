@@ -38,7 +38,7 @@ import os
 import secrets
 import time
 
-SESSION_COOKIE = "pfg_operator"
+SESSION_COOKIE = "alchemy_operator"
 SESSION_TTL = int(os.getenv("CONSOLE_SESSION_TTL", str(12 * 3600)))
 
 # Whether the console guards mutations at all. Default on. Turning it off is a

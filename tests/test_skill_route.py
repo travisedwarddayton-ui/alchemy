@@ -4,13 +4,13 @@ import json, subprocess, sys, urllib.request, zipfile, io, os, tempfile
 # The bundled script targets the public host, and tokens are bound to the
 # resource they were minted for, so minting from localhost gets a correct 401.
 # That is audience binding working; mint from the origin the script will use.
-BASE = os.getenv("PFG_BASE", "http://localhost:8123")
-TOKEN_BASE = os.getenv("PFG_PUBLIC", "https://pfg.realtimedata.ai")
+BASE = os.getenv("ALCHEMY_BASE", "http://localhost:8124")
+TOKEN_BASE = os.getenv("ALCHEMY_PUBLIC", "http://localhost:8124")
 # This suite hit the same 403 the script did: Cloudflare refuses the default
 # Python-urllib agent. Left as a named constant so the reason is obvious.
-UA = {"User-Agent": "pfg-test-suite/1.0"}
+UA = {"User-Agent": "alchemy-test-suite/1.0"}
 # A genuinely different origin, only to prove a mismatched token is refused.
-OTHER = os.getenv("PFG_BASE", "http://localhost:8123")
+OTHER = os.getenv("ALCHEMY_BASE", "http://localhost:8124")
 FAILS = []
 def check(label, ok, note=""):
     print(f"  {'PASS' if ok else 'FAIL'}  {label}" + (f": {note}" if note else ""))
@@ -23,7 +23,7 @@ d = tempfile.mkdtemp()
 with urllib.request.urlopen(urllib.request.Request(
         TOKEN_BASE + "/api/connect/skill.zip?v=suite", headers=UA)) as r:
     zipfile.ZipFile(io.BytesIO(r.read())).extractall(d)
-S = os.path.join(d, "pfg-governed-corpus", "scripts", "pfg_query.py")
+S = os.path.join(d, "alchemy-governed-corpus", "scripts", "alchemy_query.py")
 check("script is bundled in the Skill", os.path.exists(S))
 
 run = lambda *a: subprocess.run([sys.executable, S, *a], capture_output=True, text=True)

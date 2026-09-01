@@ -27,7 +27,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-COPY supervisord.conf /etc/supervisor/conf.d/pfg.conf
+COPY supervisord.conf /etc/supervisor/conf.d/alchemy.conf
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
@@ -37,10 +37,10 @@ VOLUME ["/data"]
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    MINIO_ROOT_USER=pfgadmin \
-    MINIO_ROOT_PASSWORD=pfgadmin123 \
+    MINIO_ROOT_USER=alchemy \
+    MINIO_ROOT_PASSWORD=alchemy123 \
     MINIO_ENDPOINT=127.0.0.1:9000 \
-    DUCKDB_PATH=/data/duckdb/pfg.duckdb \
+    DUCKDB_PATH=/data/duckdb/alchemy.duckdb \
     LEDGER_PATH=/data/ledger/ledger.db \
     UPLOAD_TMP=/data/tmp \
     LLM_BASE_URL=http://host.docker.internal:8000/v1 \

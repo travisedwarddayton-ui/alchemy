@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""REQ-12 controlled vocabulary and REQ-06 entity partition.
+"""The controlled vocabulary, and the partition a policy rule can be scoped to.
 
 These two gaps had different root causes and the tests are shaped accordingly.
 
-REQ-12 was NOT a missing principle. config.py already pinned personal_data_types
+The vocabulary was NOT a missing principle. config.py already pinned personal_data_types
 to a fixed list and explained why in a comment: two separate model calls emitting
 free text never align, so a rule saying "health" misses a document tagged
 "medical_conditions". The principle was right and had been applied to two
@@ -11,8 +11,8 @@ dimensions out of four. business_category was left as free text with examples,
 and entity_type had a closed enum whose labels were never defined to the model.
 So the tests below check that the SAME treatment now reaches all four.
 
-REQ-06 was a condition missing from three places while the fact it needs was
-already being collected. The test checks the condition actually gates.
+The partition was a condition missing from three places while the fact it needs
+was already being collected. The test checks the condition actually gates.
 
     python3 tests/test_vocabulary_and_partition.py
 """
@@ -22,6 +22,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+# The partition values are configuration, and the product ships with one. Set two
+# before the modules load, because a rule naming a partition the deployment does
+# not declare is correctly dropped at validation, which is itself asserted below.
+os.environ.setdefault("PARTITIONS", "Unit A,Unit B")
 
 from app import config, llm, policy, vocabulary   # noqa: E402
 
@@ -33,8 +38,8 @@ def ck(name: str, ok: bool, got: object = "") -> None:
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"   got: {got!r}" if not ok else ""))
 
 
-# ------------------------------------------------------- REQ-12 vocabulary
-print("\n--- REQ-12: every classification dimension is a closed vocabulary ---")
+# ---------------------------------------------------------- vocabulary
+print("\n--- every classification dimension is a closed vocabulary ---")
 
 ck("sensitivity is closed", isinstance(config.SENSITIVITY_ORDER, list)
    and len(config.SENSITIVITY_ORDER) == 5)
@@ -57,7 +62,7 @@ ck("every entity type is defined in the prompt", not undefined_e, undefined_e)
 undefined_c = [k for k in vocabulary.CATEGORIES if k not in llm.CLASSIFY_SYSTEM]
 ck("every business category is defined in the prompt", not undefined_c, undefined_c)
 
-print("\n--- REQ-12: the live defects canonicalise ---")
+print("\n--- the defects found in a live corpus canonicalise ---")
 # Both spellings present in the corpus today must land on one value.
 it_a, _ = vocabulary.canonical_category("IT")
 it_b, _ = vocabulary.canonical_category("information_technology")
@@ -72,7 +77,7 @@ ck("company resolves to organisation",
 ck("brand resolves to organisation, not club",
    vocabulary.canonical_entity_type("brand")[0] == "organisation")
 
-print("\n--- REQ-12: unknown values fail closed, and say they did ---")
+print("\n--- unknown values fail closed, and say they did ---")
 val, coerced = vocabulary.canonical_category("something the model invented")
 ck("unknown category becomes unclassified", val == "unclassified", val)
 ck("and reports that it was coerced", coerced is True)
@@ -84,26 +89,50 @@ ck("a known value is not reported as coerced",
 ck("an ambiguous compound fails closed rather than guessing",
    vocabulary.canonical_category("Sales & Marketing")[0] == "unclassified")
 
-print("\n--- REQ-12: the vocabulary generalises ---")
-# The engine must not be PFG shaped. Universal core, tenant extension as data.
+print("\n--- the vocabulary generalises to any business ---")
+# The engine must not be shaped like whichever client it was first built for.
+# Universal core in code, tenant extension as data, and the extension EMPTY
+# until a deployment sets it: a noun shipped in the product is a noun every
+# deployment inherits whether it has that kind of document or not.
 ck("a universal core exists", len(vocabulary.UNIVERSAL_CATEGORIES) >= 8)
-ck("tenant terms are separate from it",
-   set(vocabulary.TENANT_CATEGORIES) & set(vocabulary.UNIVERSAL_CATEGORIES) == set())
-ck("the tenant's own nouns are tenant terms, not core",
-   set(vocabulary.TENANT_ENTITY_TYPES) == {"club_site", "class_format"}
-   and not set(vocabulary.TENANT_ENTITY_TYPES) & set(vocabulary.UNIVERSAL_ENTITY_TYPES),
+ck("no tenant category ships with the product", vocabulary.TENANT_CATEGORIES == {},
+   sorted(vocabulary.TENANT_CATEGORIES))
+ck("no tenant entity type ships with the product", vocabulary.TENANT_ENTITY_TYPES == {},
    sorted(vocabulary.TENANT_ENTITY_TYPES))
-# The rename is the point, so assert the ambiguous words are gone as LABELS while
-# still resolving as INPUT. `programme` collides with "program" and drew software
-# into it; `club` collides with the generic sense of an organisation.
+# The rename is the point, so assert the ambiguous words are gone as LABELS.
+# `programme` collides with "program" and drew software into it; `club` collides
+# with the generic sense of an organisation.
 ck("the ambiguous labels are retired",
    "programme" not in vocabulary.ENTITY_TYPES and "club" not in vocabulary.ENTITY_TYPES,
    [k for k in ("programme", "club") if k in vocabulary.ENTITY_TYPES])
-ck("but historical values still resolve to their replacements",
-   vocabulary.canonical_entity_type("programme")[0] == "class_format"
-   and vocabulary.canonical_entity_type("club")[0] == "club_site")
-ck("software does not land in the class label",
+# The failure this catches: the synonym table still maps `club` at a tenant
+# label. With no tenant configured that label does not exist, and emitting it
+# would write a value into the database that no rule can ever match.
+ck("a synonym for an undefined tenant label fails closed",
+   vocabulary.canonical_entity_type("club")[0] == "other"
+   and vocabulary.canonical_entity_type("programme")[0] == "other",
+   [vocabulary.canonical_entity_type("club")[0],
+    vocabulary.canonical_entity_type("programme")[0]])
+ck("software does not land in a tenant label",
    vocabulary.canonical_entity_type("software")[0] == "system")
+
+# And the extension has to actually work, or the product only fits nobody.
+_env = dict(os.environ)
+os.environ["TENANT_ENTITY_TYPES"] = ('{"club_site": "One physical club, gym or '
+                                     'studio. A customer or partner site."}')
+os.environ["TENANT_CATEGORIES"] = '{"training": "Courses, certifications, trainee records."}'
+import importlib                                                      # noqa: E402
+_v = importlib.reload(vocabulary)
+ck("a tenant noun set in the environment reaches the vocabulary",
+   "club_site" in _v.ENTITY_TYPES and "training" in _v.CATEGORIES)
+ck("and the retired synonym then resolves to it",
+   _v.canonical_entity_type("club")[0] == "club_site")
+ck("a tenant noun is defined to the model, not just allowed",
+   "One physical club" in _v.entity_prompt())
+ck("a tenant label outranks other when windows disagree",
+   ("club_site", "X") in _v.reconcile_types({("club_site", "X"): 1, ("other", "X"): 1})[0])
+os.environ.clear(); os.environ.update(_env)
+vocabulary = importlib.reload(vocabulary)
 
 print("\n--- the escape hatch had a cause, not a culprit ---")
 # `other` held 32.3% of a 3,975 row corpus. Reading it showed the model was using
@@ -137,31 +166,31 @@ ck("a single character is junk", vocabulary.is_junk_value("a"))
 # The filter must not eat real short terms. ROI and SLA are the whole point.
 ck("short acronyms survive",
    not any(vocabulary.is_junk_value(x) for x in ("ROI", "SLA", "RGPD", "P&L", "SEO")))
-ck("French terms with digits survive",
+ck("accented terms with digits survive",
    not vocabulary.is_junk_value("12 directions")
    and not vocabulary.is_junk_value("360 degrés"))
 
 print("\n--- one value, one type, across windows ---")
 # Nothing reconciled across windows, so Power BI was a system in one and a
-# class_format in the next and BOTH rows survived. 6% of distinct values carried
+# a product in the next and BOTH rows survived. 6% of distinct values carried
 # conflicting types that way, and a rule keyed on type matched or missed
 # depending on which row it happened to read.
-_c = {("system", "Power BI"): 2, ("class_format", "Power BI"): 1,
-      ("club_site", "Power BI"): 1, ("person", "Vanessa"): 3}
+_c = {("system", "Power BI"): 2, ("product", "Power BI"): 1,
+      ("document", "Power BI"): 1, ("person", "J. Roe"): 3}
 _out, _n = vocabulary.reconcile_types(_c)
 ck("a value ends with exactly one type", len([k for k in _out if k[1] == "Power BI"]) == 1)
 ck("the majority type wins", ("system", "Power BI") in _out, sorted(_out))
 ck("mentions are summed, not lost", _out[("system", "Power BI")] == 4)
 ck("the conflict is counted rather than hidden", _n == 1, _n)
-ck("an undisputed value is untouched", _out[("person", "Vanessa")] == 3)
+ck("an undisputed value is untouched", _out[("person", "J. Roe")] == 3)
 _tie, _ = vocabulary.reconcile_types({("other", "X"): 2, ("person", "X"): 2})
 ck("a tie goes to the more specific type", ("person", "X") in _tie, sorted(_tie))
 ck("the universal entity core stands alone",
    {"person", "organisation", "system", "location", "date", "money"}
    <= set(vocabulary.UNIVERSAL_ENTITY_TYPES))
 
-# ---------------------------------------------------- REQ-06 partition
-print("\n--- REQ-06: a rule can be scoped to one brand ---")
+# ----------------------------------------------------------- partition
+print("\n--- a rule can be scoped to one partition ---")
 
 # Navigate with .get so a missing key FAILS the assertion instead of raising.
 # The first version of this file used subscripts and died on a KeyError against
@@ -176,26 +205,26 @@ ck("brand_in is explained to the policy compiler", "brand_in" in policy.COMPILE_
 
 FACTS = {"modality": "document", "sensitivity": "confidential",
          "contains_personal_data": False, "personal_data_types": [],
-         "business_category": "training", "entity_types": []}
+         "business_category": "legal", "entity_types": []}
 
 ck("a brand scoped rule matches its own brand",
-   policy._matches({"brand_in": ["Les Mills"]}, {**FACTS, "brand": "Les Mills"}))
+   policy._matches({"brand_in": ["Unit A"]}, {**FACTS, "brand": "Unit A"}))
 ck("and does NOT match another brand",
-   not policy._matches({"brand_in": ["Les Mills"]}, {**FACTS, "brand": "Jobifit"}))
+   not policy._matches({"brand_in": ["Unit A"]}, {**FACTS, "brand": "Unit B"}))
 ck("matching is case insensitive",
-   policy._matches({"brand_in": ["les mills"]}, {**FACTS, "brand": "Les Mills"}))
+   policy._matches({"brand_in": ["unit a"]}, {**FACTS, "brand": "Unit A"}))
 ck("a rule with no brand condition still matches every brand",
-   policy._matches({"sensitivity_in": ["confidential"]}, {**FACTS, "brand": "Jobifit"}))
+   policy._matches({"sensitivity_in": ["confidential"]}, {**FACTS, "brand": "Unit B"}))
 ck("brand combines with other conditions rather than replacing them",
-   policy._matches({"brand_in": ["Les Mills"], "sensitivity_in": ["confidential"]},
-                   {**FACTS, "brand": "Les Mills"})
-   and not policy._matches({"brand_in": ["Les Mills"], "sensitivity_in": ["public"]},
-                           {**FACTS, "brand": "Les Mills"}))
+   policy._matches({"brand_in": ["Unit A"], "sensitivity_in": ["confidential"]},
+                   {**FACTS, "brand": "Unit A"})
+   and not policy._matches({"brand_in": ["Unit A"], "sensitivity_in": ["public"]},
+                           {**FACTS, "brand": "Unit A"}))
 # A document with no brand must not fall through a partition rule.
 ck("a document with no brand does not satisfy a partition",
-   not policy._matches({"brand_in": ["Les Mills"]}, {**FACTS, "brand": None}))
+   not policy._matches({"brand_in": ["Unit A"]}, {**FACTS, "brand": None}))
 
-print("\n--- REQ-06: an unenforceable rule is neither applied nor ignored ---")
+print("\n--- an unenforceable rule is neither applied nor ignored ---")
 # Found by falsifying the tests above against the previous code: the matcher
 # checked the keys it knew and ignored the rest, so a rule using brand_in matched
 # EVERY document. Resolving that either way is wrong, so the engine refuses to.
@@ -209,15 +238,15 @@ ck("every condition the compiler is offered is one the matcher knows",
    all(c in policy.COMPILE_SYSTEM for c in policy.KNOWN_CONDITIONS),
    [c for c in policy.KNOWN_CONDITIONS if c not in policy.COMPILE_SYSTEM])
 
-print("\n--- REQ-06: validation and matching agree on what a condition is ---")
+print("\n--- validation and matching agree on what a condition is ---")
 # These were two hand written lists that drifted: the validator did not gain
 # brand_in when the matcher did, so a valid partition rule compiled and was then
 # dropped as having no enforceable condition.
 import inspect                                                        # noqa: E402
 src = inspect.getsource(policy.n_validate)
 ck("the validator uses the shared condition set", "KNOWN_CONDITIONS" in src)
-kept = policy.n_validate({"rules": [{"name": "les mills only", "description": "d",
-                                     "when": {"brand_in": ["Les Mills"]},
+kept = policy.n_validate({"rules": [{"name": "unit a only", "description": "d",
+                                     "when": {"brand_in": ["Unit A"]},
                                      "action": "deny_raw_text", "severity": "block"}]})
 ck("a brand only rule survives validation", len(kept["rules"]) == 1, kept.get("note"))
 alien = policy.n_validate({"rules": [{"name": "typo", "description": "d",

@@ -32,8 +32,8 @@ const ck=(n,c,g)=>{ if(c){pass++;} else {fail++;console.log('  FAIL  '+n+'   '+J
   const ev=async x=>(await send('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true})).result?.result?.value;
   await send('Page.enable');await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-  await send('Page.navigate',{url:'http://localhost:8123/'}); await sleep(3000);
-  await ev(`localStorage.setItem('pfg_intro_seen_v1','1');
+  await send('Page.navigate',{url:'http://localhost:8124/'}); await sleep(3000);
+  await ev(`localStorage.setItem('alchemy_intro_seen_v1','1');
             document.getElementById('intro').classList.remove('on');
             document.body.classList.remove('locked')`);
   // Warm every tab once so their loaders have run and widths are final.

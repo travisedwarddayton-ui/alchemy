@@ -9,7 +9,7 @@ happen.
 Two constraints from the specification, both of which bite here:
 
 * `name` may not contain the reserved words "anthropic" or "claude", so this is
-  `pfg-governed-corpus` rather than the obvious thing.
+  `alchemy-governed-corpus` rather than the obvious thing.
 * The zip must contain the **folder** at the root, not a bare SKILL.md.
 
 `REFERENCE.md` is generated from the live view catalogue rather than written by
@@ -22,27 +22,30 @@ from __future__ import annotations
 import io
 import zipfile
 
-from . import views
+from . import config, views
 from .skill_script import script_for
 
-SKILL_NAME = "pfg-governed-corpus"
+SKILL_NAME = "alchemy-governed-corpus"
 
-SKILL_MD = """---
-name: pfg-governed-corpus
+# An f-string, because the organisation is configuration. A Skill that names the
+# wrong company is worse than one that names none, so `corpus_name()` returns a
+# plain noun phrase when no organisation is set.
+SKILL_MD = f"""---
+name: alchemy-governed-corpus
 description: >-
-  Query Planet Fitness Group's governed document corpus: directorate audits,
-  contracts, marketing material, training records and media transcripts, reached
-  through the PFG governance connector. Use whenever the user asks about PFG
-  documents, directorates, audits, policies, campaigns, or what the company's own
-  records say. Explains how to read the catalogue first, how to interpret a
-  refusal, and how to report what was withheld.
+  Query the {config.corpus_name()}: contracts, audits, reports, policies,
+  correspondence, training records and media transcripts, reached through the
+  {config.PRODUCT_NAME} connector. Use whenever the user asks what the
+  organisation's own records say. Explains how to read the catalogue first, how
+  to interpret a refusal, and how to report what was withheld.
 ---
 
-# Planet Fitness Group governed corpus
+# The {config.corpus_name()}
 
-**This Skill does not connect to anything.** It explains how to use the PFG
-governance connector once an administrator has added it. If the tools below are
-absent, the connector is not installed and no instruction here will change that.
+**This Skill does not connect to anything.** It explains how to use the
+{config.PRODUCT_NAME} connector once an administrator has added it. If the tools
+below are absent, the connector is not installed and no instruction here will
+change that.
 
 ## Read the catalogue before writing SQL
 
@@ -92,26 +95,26 @@ Answers from this corpus should carry their own limits:
 If the user asks something the corpus cannot support, say that plainly instead of
 generalising from adjacent documents.
 
-## The corpus is French
+## Quote terms of art as written
 
-Directorate audits, contracts and meeting notes are largely in French, and terms
-of art should be quoted as written rather than translated into approximations:
-*Charte IA*, *cloisonnement*, *Usage IA non gouverné*, *TJM*. Translate for the
-user when helpful, but keep the original alongside so it can be found again.
+A corpus is rarely all in one language, and the words that matter least survive
+translation: a term of art, a policy name, a contractual heading. Quote those as
+written, translate alongside when it helps, and keep the original so the user can
+find the document again by searching for it.
 
 ## If the connector is not installed
 
 There is a fallback, and it is a fallback rather than the recommended path.
-`scripts/pfg_query.py` speaks MCP to the same server over plain HTTPS using only
+`scripts/alchemy_query.py` speaks MCP to the same server over plain HTTPS using only
 the standard library. It reaches the **identical** governed corpus: same policy
 enforcement, same audit chain, same refusals. It is a different door into the
 same room, not a way around the controls.
 
 ```bash
-python scripts/pfg_query.py probe                      # can this sandbox reach the host
-python scripts/pfg_query.py tools      --token <token>
-python scripts/pfg_query.py catalogue  --token <token>
-python scripts/pfg_query.py sql "SELECT ..." --token <token>
+python scripts/alchemy_query.py probe                      # can this sandbox reach the host
+python scripts/alchemy_query.py tools      --token <token>
+python scripts/alchemy_query.py catalogue  --token <token>
+python scripts/alchemy_query.py sql "SELECT ..." --token <token>
 ```
 
 Run `probe` first. It needs no credential, so a failure there means the sandbox's
@@ -120,7 +123,7 @@ different problems with different owners.
 
 **Ask the user for the token.** Never invent one and never assume a previous
 conversation's. If they do not have one, an administrator generates it on the
-Integrations page of the governance console.
+Integrations page of the console.
 
 Prefer the connector whenever it is present: it authenticates each person
 individually, so the record names them. A token pasted into a conversation is
@@ -171,6 +174,6 @@ def build_zip(mcp_url: str) -> bytes:
         z.writestr(f"{SKILL_NAME}/SKILL.md", SKILL_MD)
         z.writestr(f"{SKILL_NAME}/REFERENCE.md",
                    reference_md() + f"\nConnector endpoint: {mcp_url}\n")
-        z.writestr(f"{SKILL_NAME}/scripts/pfg_query.py",
+        z.writestr(f"{SKILL_NAME}/scripts/alchemy_query.py",
                    script_for(mcp_url.rsplit("/mcp", 1)[0]))
     return buf.getvalue()

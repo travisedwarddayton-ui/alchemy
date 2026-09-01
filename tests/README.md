@@ -25,16 +25,16 @@ python3 tests/test_ledger_contract.py
 # layout, needs playwright and a chromium. --shots writes a screenshot per
 # viewport per tab, which is the only part of this a person still has to look at
 /home/deathstar/.venvs/browser/bin/python tests/test_mobile_layout.py \
-  --base http://localhost:8123 --shots /tmp/pfg-mobile
+  --base http://localhost:8124 --shots /tmp/alchemy-mobile
 # and again against the public host, because a tunnel can serve a stale build
 /home/deathstar/.venvs/browser/bin/python tests/test_mobile_layout.py \
-  --base http://pfg.realtimedata.ai
+  --base http://localhost:8124
 
 # container side
-docker cp tests/test_chain_concurrency.py pfg-governance:/tmp/ && \
-  docker exec pfg-governance python /tmp/test_chain_concurrency.py
-docker cp tests/test_duckdb_sqlite_attach.py pfg-governance:/tmp/ && \
-  docker exec pfg-governance python /tmp/test_duckdb_sqlite_attach.py
+docker cp tests/test_chain_concurrency.py alchemy:/tmp/ && \
+  docker exec alchemy python /tmp/test_chain_concurrency.py
+docker cp tests/test_duckdb_sqlite_attach.py alchemy:/tmp/ && \
+  docker exec alchemy python /tmp/test_duckdb_sqlite_attach.py
 ```
 
 Both host suites exit non zero on failure and print one line per check.
@@ -44,7 +44,7 @@ Both host suites exit non zero on failure and print one line per check.
 **Two of them mutate the live corpus.** The exclusion suite excludes and re
 includes a real document, and the ledger suite erases the first `denied` document
 it finds. Both restore what they can, but erasure is by design irreversible: run
-them against `http://localhost:8123` rather than the public host if the corpus is
+them against `http://localhost:8124` rather than the public host if the corpus is
 staged for a demo. `test_mobile_layout.py` is read only, which is why it is the
 one suite it is safe to point at the public host.
 

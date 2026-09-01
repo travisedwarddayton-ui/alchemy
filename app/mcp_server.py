@@ -48,10 +48,10 @@ from mcp.server.mcpserver import MCPServer
 
 from . import config, db, embed, policy, views
 
-mcp = MCPServer("pfg-governance",
-                title="Planet Fitness Group governed corpus",
+mcp = MCPServer("alchemy",
+                title=config.corpus_name().capitalize(),
                 instructions=(
-                    "Governed access to PFG's approved documents, media and "
+                    "Governed access to approved documents, media and "
                     "transcripts. Call describe_catalogue() first to see what data "
                     "exists, then query_corpus(sql) to ask anything of it. Every "
                     "call is logged and policy rules are enforced server side."),
@@ -69,8 +69,8 @@ def _envelope(payload: Any, doc_ids: list[str] | None = None) -> dict[str, Any]:
     that leaves its context can be misread, so the context travels with it."""
     return {
         "as_of": _now(),
-        "source": "Planet Fitness Group governed corpus",
-        "governed_by": "policy rules compiled from PFG's own uploaded policies",
+        "source": config.corpus_name(),
+        "governed_by": "policy rules compiled from the organisation's own uploaded policies",
         "data": payload,
         "documents_referenced": doc_ids or [],
     }
@@ -371,8 +371,9 @@ def corpus_statistics(purpose: str = "") -> dict[str, Any]:
 
 @mcp.tool()
 def governance_report() -> dict[str, Any]:
-    """The compliance answer PFG cannot produce today: what AI can reach, what it
-    was refused, which policies are enforced and whether the audit log is intact.
+    """The compliance answer most organisations cannot produce today: what AI can
+    reach, what it was refused, which policies are enforced, and whether the
+    audit log is intact.
 
     This is the artefact for GDPR Article 5(2) accountability and AI Act
     Article 12 record keeping.
@@ -529,12 +530,12 @@ def semantic_search(query: str, limit: int = 10, purpose: str = "") -> dict[str,
     return fallback
 
 
-@mcp.resource("pfg://catalogue")
+@mcp.resource("alchemy://catalogue")
 def catalogue_resource() -> str:
     """Live catalogue, exposed as a resource so the client always knows what data
     exists without having to ask."""
     views.ensure()
-    lines = ["PLANET FITNESS GROUP, governed corpus", ""]
+    lines = [config.corpus_name().upper(), ""]
     for v in views.catalogue():
         cols = ", ".join(f"{c['name']} {c['type']}" for c in v.get("columns", []))
         lines.append(f"{v['view']}  ({v.get('rows', '?')} rows)")
@@ -550,8 +551,8 @@ def catalogue_resource() -> str:
 
 @mcp.tool()
 def list_active_policies() -> dict[str, Any]:
-    """The policies PFG uploaded and the rules compiled from them, in plain
-    language. Reviewable by the Direction Juridique without reading code."""
+    """The policies the organisation uploaded and the rules compiled from them,
+    in plain language. Reviewable by legal without reading code."""
     _gate("list_active_policies", {})
     return _envelope({
         "policies": db.q("""SELECT policy_id, name, source_type, uploaded_by,

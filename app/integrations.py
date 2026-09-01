@@ -1,9 +1,13 @@
 """Integrations registry.
 
-Every system PFG actually runs, taken from the IT service synthesis and the
-directorate audits, not from a generic connector catalogue. Each row declares
-the LangGraph extraction node that will pull from it, so a connector is built by
-adding a node and flipping a status, never by editing the pipeline.
+The systems a business actually runs, each row declaring the LangGraph
+extraction node that will pull from it, so a connector is built by adding a node
+and flipping a status, never by editing the pipeline.
+
+SEED is exactly that, a seed. It is the estate a mid sized European business
+tends to have, and it is meant to be edited down to the systems in front of you
+during the first week of an engagement. A row here is a claim that the target
+exists, never that the extractor is written: that is what `status` says.
 
 Statuses:
   available   an extractor exists and can be enabled
@@ -50,7 +54,7 @@ SEED: list[tuple[str, ...]] = [
     ("m365_onedrive", "OneDrive", "Microsoft", "Content", "api", "OAuth2 (Graph)",
      "extract_onedrive", "Personal drives. Shadow spreadsheets live here."),
     ("powerbi", "Power BI", "Microsoft", "Analytics", "api", "OAuth2",
-     "extract_powerbi", "Currently the substitute for a warehouse. Datasets and reports."),
+     "extract_powerbi", "Often the substitute for a warehouse. Datasets and reports."),
     ("copilot365", "Microsoft Copilot", "Microsoft", "AI", "api", "OAuth2",
      "extract_copilot_usage", "Usage telemetry for the AI register."),
 
@@ -58,7 +62,7 @@ SEED: list[tuple[str, ...]] = [
     ("salesforce_sales", "Salesforce Sales Cloud", "Salesforce", "CRM", "api", "OAuth2 + Bulk API",
      "extract_salesforce", "Per query API limits make real time impossible. Bulk export job."),
     ("salesforce_mc", "Salesforce Marketing Cloud", "Salesforce", "Marketing", "api", "OAuth2",
-     "extract_marketing_cloud", "Deployment in progress. Email Studio, Journey Builder, Pardot."),
+     "extract_marketing_cloud", "Email Studio, Journey Builder, Pardot."),
     ("ga4", "Google Analytics 4", "Google", "Analytics", "api", "OAuth2 / service account",
      "extract_ga4", "Governed aggregates, not the raw BigQuery event export."),
     ("google_ads", "Google Ads", "Google", "Advertising", "api", "OAuth2",
@@ -66,23 +70,23 @@ SEED: list[tuple[str, ...]] = [
     ("meta_ads", "Meta Ads", "Meta", "Advertising", "api", "OAuth2",
      "extract_meta_ads", "Facebook and Instagram. Advantage+ campaigns."),
     ("linkedin_ads", "LinkedIn Ads", "LinkedIn", "Advertising", "api", "OAuth2",
-     "extract_linkedin_ads", "B2B acquisition for club and instructor targeting."),
+     "extract_linkedin_ads", "B2B acquisition."),
 
     # Finance, ERP, HR
     ("sage100c", "Sage 100c", "Sage", "Finance", "on_premise", "Windows / RDS",
-     "extract_sage_export", "Hosted internally with a stated cryptovirus risk. Export drop only, nothing dials in."),
+     "extract_sage_export", "Typically hosted internally. Export drop only, nothing dials in."),
     ("silae", "Silae", "Silae", "Payroll", "api", "API key",
      "extract_silae", "Payroll. Special category risk, expect a deny or hold rule."),
     ("zoho_books", "Zoho Books", "Zoho", "Finance", "api", "OAuth2",
-     "extract_zoho", "Used alongside Eventmaker for Fitex."),
+     "extract_zoho", "Small business ledger, often alongside a separate events tool."),
 
     # Training and operations
     ("digiforma", "Digiforma", "Digiforma", "Training", "api", "API key",
-     "extract_digiforma", "Trainee records, attendance, evaluations. Qualiopi evidence."),
+     "extract_digiforma", "Trainee records, attendance, evaluations. Certification evidence."),
     ("wrike", "Wrike", "Wrike", "Project", "api", "OAuth2",
      "extract_wrike", "Campaign plans, briefs, assignment and workload. Holds production timestamps."),
     ("eventmaker", "Eventmaker", "Eventmaker", "Events", "api", "API key",
-     "extract_eventmaker", "Fitex event registrations."),
+     "extract_eventmaker", "Event registrations."),
     ("notion", "Notion", "Notion", "Content", "api", "Internal integration token",
      "extract_notion", "Workspace pages and attachments."),
 
@@ -100,7 +104,7 @@ SEED: list[tuple[str, ...]] = [
 
     # Web and mail
     ("wordpress", "WordPress sites", "WordPress", "Web", "direct", "MySQL credentials",
-     "extract_wordpress", "O2Switch and Ionos. The only genuine direct database attach in the estate."),
+     "extract_wordpress", "Shared hosting. Often the only genuine direct database attach in an estate."),
     ("gmail", "Gmail", "Google", "Communication", "api", "OAuth2",
      "extract_gmail", "Where Google Workspace is used alongside M365."),
 
@@ -112,13 +116,12 @@ SEED: list[tuple[str, ...]] = [
     ("claude_usage", "Claude", "Anthropic", "AI", "api", "Admin API",
      "extract_claude_usage", "Seat and usage telemetry for the AI register."),
     ("chatgpt_usage", "ChatGPT", "OpenAI", "AI", "api", "Admin API",
-     "extract_chatgpt_usage", "Compliance workstream: personal accounts are the named Pareto defect."),
+     "extract_chatgpt_usage", "Personal accounts on a public assistant are the usual first finding."),
 
-    # Manual
-    ("hbx3", "HBX 3.0", "PFG", "Internal app", "upload", "n/a",
-     "", "Internal application. Upload route until an API is exposed."),
-    ("myplanet", "MY PFG app", "PFG", "Internal app", "upload", "n/a",
-     "", "Member application. Upload route."),
+    # Manual. Every estate has at least one of these, and it is usually the one
+    # holding the data the business actually runs on.
+    ("line_of_business", "Line of business application", "In house", "Internal app", "upload", "n/a",
+     "", "The internal system with no API. Upload route until one is exposed."),
 ]
 
 

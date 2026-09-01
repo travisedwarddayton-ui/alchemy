@@ -4,18 +4,52 @@ from __future__ import annotations
 
 import os
 
+# ------------------------------------------------------------------- identity
+# This product carries no client's name. Everything a deployment needs in order
+# to call itself something is data, so standing it up for a second client is a
+# different environment rather than a different build. Same rule vocabulary.py
+# already applies to nouns: the mechanism generalises, the words never do.
+#
+# ORG_NAME is empty on purpose. It is interpolated into model prompts, and a
+# default there would put an invented organisation into every classification.
+# Empty means the prompt simply does not name one.
+PRODUCT_NAME = os.getenv("PRODUCT_NAME", "Alchemy")
+PRODUCT_TAGLINE = os.getenv("PRODUCT_TAGLINE", "AI that reaches production")
+ORG_NAME = os.getenv("ORG_NAME", "").strip()
+ORG_DESCRIPTION = os.getenv("ORG_DESCRIPTION", "").strip()   # one clause, no full stop
+ORG_MARK = (os.getenv("ORG_MARK", "AL").strip() or "AL")[:2]  # the badge in the header
+
+
+def corpus_name() -> str:
+    """What the governed corpus is called in a sentence shown to a person."""
+    return f"{ORG_NAME} governed corpus" if ORG_NAME else "governed corpus"
+
+
+def org_clause(prefix: str = "for ") -> str:
+    """The organisation named for a prompt, or nothing at all.
+
+    Returns "for Acme, a fitness club operator" or "" so a caller can drop it
+    into a sentence without branching, and without ever asserting a client that
+    was not configured.
+    """
+    if not ORG_NAME:
+        return ""
+    tail = f", {ORG_DESCRIPTION}" if ORG_DESCRIPTION else ""
+    return f"{prefix}{ORG_NAME}{tail}"
+
+
 # ---------------------------------------------------------------- object store
 MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "127.0.0.1:9000")
-MINIO_ACCESS_KEY = os.getenv("MINIO_ROOT_USER", "pfgadmin")
-MINIO_SECRET_KEY = os.getenv("MINIO_ROOT_PASSWORD", "pfgadmin123")
+MINIO_ACCESS_KEY = os.getenv("MINIO_ROOT_USER", "alchemy")
+MINIO_SECRET_KEY = os.getenv("MINIO_ROOT_PASSWORD", "alchemy123")
 MINIO_SECURE = os.getenv("MINIO_SECURE", "0") == "1"
 
-BUCKET_QUARANTINE = "pfg-quarantine"   # everything lands here first
-BUCKET_GOVERNED = "pfg-governed"       # promoted only after classification
-BUCKET_DERIVED = "pfg-derived"         # parquet extracts
+BUCKET_QUARANTINE = "quarantine"   # everything lands here first
+BUCKET_GOVERNED = "governed"       # promoted only after classification
+BUCKET_DERIVED = "derived"         # parquet extracts
 
 # ---------------------------------------------------------------------- duckdb
-DUCKDB_PATH = os.getenv("DUCKDB_PATH", "/data/duckdb/pfg.duckdb")
+DUCKDB_PATH = os.getenv("DUCKDB_PATH", "/data/duckdb/alchemy.duckdb")
 
 # ------------------------------------------------------------------- local llm
 # Points at the vLLM server on the host. In Docker use host.docker.internal,
@@ -73,8 +107,17 @@ PERSONAL_DATA_TYPES = [
     "trainee_record", "member_record", "behavioural", "other",
 ]
 
-# PFG brands, used to tag documents. Drawn from the group's own structure.
-BRANDS = ["Group", "Les Mills", "HBX", "Planet Aqua", "Jobifit", "Planet Formation"]
+# PARTITION. The dimension a document belongs to and a policy rule can be scoped
+# to, which is what makes "what did the assistant reach inside X" answerable.
+# This was a hard coded list of one client's brands. It is now a label and a set
+# of values, both environment data, because every business partitions itself and
+# no two of them use the same word for it.
+PARTITION_LABEL = os.getenv("PARTITION_LABEL", "Business unit")
+PARTITIONS = [p.strip() for p in os.getenv("PARTITIONS", "Group").split(",") if p.strip()]
+# The column, the DuckDB views, the MCP tool arguments and the ledger entries all
+# say `brand`, and renaming a column that appears in a signed audit chain buys
+# nothing. The stored name stays; only what a person is shown is configurable.
+BRANDS = PARTITIONS
 
 
 # ------------------------------------------------------------- media pipeline

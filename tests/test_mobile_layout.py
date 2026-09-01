@@ -31,7 +31,7 @@ Runs against the live container over HTTP, like the other host side suites.
 Exits non zero on any failure.
 
     /home/deathstar/.venvs/browser/bin/python tests/test_mobile_layout.py
-    ... --base http://localhost:8123 --shots /tmp/pfg-mobile
+    ... --base http://localhost:8124 --shots /tmp/alchemy-mobile
 """
 from __future__ import annotations
 
@@ -187,7 +187,7 @@ def audit_page(page, label: str, vw: int, strict_tap: bool) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://localhost:8123")
+    ap.add_argument("--base", default="http://localhost:8124")
     ap.add_argument("--shots", default="", help="directory for screenshots")
     args = ap.parse_args()
 
@@ -210,7 +210,7 @@ def main() -> int:
             # decided to open the tour, and every later measurement is then
             # taken through an overlay.
             ctx.add_init_script(
-                "try{localStorage.setItem('pfg_intro_seen_v1','1')}catch(e){}"
+                "try{localStorage.setItem('alchemy_intro_seen_v1','1')}catch(e){}"
             )
             page = ctx.new_page()
 

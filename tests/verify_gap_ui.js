@@ -11,7 +11,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const send=(m,p={})=>new Promise(r=>{const i=++id;w.set(i,r);ws.send(JSON.stringify({id:i,method:m,params:p}));});
   const ev=async x=>(await send('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true})).result?.result?.value;
   await send('Page.enable');await send('Runtime.enable');
-  await send('Page.navigate',{url:'http://localhost:8123/#integrations'}); await sleep(3500);
+  await send('Page.navigate',{url:'http://localhost:8124/#integrations'}); await sleep(3500);
   // Visit each tab the way a person would, so its loader actually runs.
   for(const tab of ['integrations','semantic','quality','access']){
     await ev(`showTab('${tab}')`); await sleep(2500);

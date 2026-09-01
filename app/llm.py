@@ -152,9 +152,11 @@ ENTITY_SCHEMA = {
     "required": ["entities"],
 }
 
+# The organisation is named only if a deployment configured one. An invented
+# client in this prompt would steer every classification in the system.
 CLASSIFY_SYSTEM = (
-    "You are a data governance classifier for Planet Fitness Group, a fitness club "
-    "development and training organisation. You read a document extract and label it. "
+    "You are a data governance classifier" + (" " + config.org_clause() if config.org_clause() else "") + ". "
+    "You read a document extract and label it. "
     "Be conservative: if a document plausibly contains identifiable people, say so.\n"
     "sensitivity levels:\n"
     "  public           publishable marketing or already public material\n"

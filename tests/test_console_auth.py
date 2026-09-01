@@ -16,8 +16,8 @@ import sys
 import urllib.error
 import urllib.request
 
-BASE = "http://localhost:8123"
-UA = {"User-Agent": "pfg-auth-test/1.0"}
+BASE = "http://localhost:8124"
+UA = {"User-Agent": "alchemy-auth-test/1.0"}
 PASS, FAIL = [], []
 
 
@@ -49,7 +49,7 @@ def call(method: str, path: str, body: dict | None = None,
 def bootstrap_password() -> str:
     """Read the generated operator out of the service log, the way an operator
     would on first boot."""
-    out = subprocess.run(["sudo", "docker", "logs", "pfg-governance"],
+    out = subprocess.run(["sudo", "docker", "logs", "alchemy"],
                          capture_output=True, text=True)
     for line in reversed((out.stdout + out.stderr).splitlines()):
         if "CONSOLE OPERATOR" in line and "admin /" in line:

@@ -2,7 +2,7 @@
 
 claude.ai will not add a custom connector without one. It first attempts
 Dynamic Client Registration; if that 404s you get
-"Couldn't register with pfg's sign-in service".
+"Couldn't register with this server's sign-in service".
 
 Design notes, the ones that matter:
 
@@ -32,10 +32,10 @@ import time
 from typing import Any
 from urllib.parse import urlencode
 
-from . import db, ledger
+from . import config, db, ledger
 
 RESOURCE_PATH = "/mcp"
-SCOPE = "pfg:read"
+SCOPE = "alchemy:read"
 CODE_TTL = 300
 TOKEN_TTL = int(os.getenv("OAUTH_TOKEN_TTL", "86400"))
 REFRESH_TTL = int(os.getenv("OAUTH_REFRESH_TTL", str(90 * 86400)))
@@ -338,31 +338,31 @@ def approval_page(params: dict[str, str], client_name: str, error: str = "") -> 
     #                                    pushed off screen; a scrollable one is not
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14101c">
+<meta name="theme-color" content="#0078d4">
 <title>Authorise access</title><style>
 *{{box-sizing:border-box}}
-body{{margin:0;background:#14101c;color:#f3eefb;font-family:Inter,Arial,sans-serif;
+body{{margin:0;background:#f3f4f6;color:#262626;font-family:Inter,Arial,sans-serif;
 display:grid;justify-items:center;align-items:start;min-height:100dvh;
 padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
         max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}}
 @media (min-height:620px){{body{{align-items:center}}}}
-.box{{background:#1c1528;border:1px solid #3a2c4f;border-radius:14px;padding:26px 22px;
+.box{{background:#fff;border:1px solid #e3e3e3;border-radius:14px;padding:26px 22px;
 width:min(420px,100%)}}
 @media (min-width:460px){{.box{{padding:30px 34px}}}}
-.logo{{width:44px;height:44px;border-radius:10px;background:#FCE300;color:#582C83;
+.logo{{width:44px;height:44px;border-radius:10px;background:#0078d4;color:#fff;
 display:grid;place-items:center;font-weight:900;font-size:20px;margin-bottom:16px}}
-h1{{font-size:18px;margin:0 0 6px}} p{{color:#a394bb;font-size:13.5px;line-height:1.55;margin:0 0 16px}}
-b{{color:#FCE300}} input[type=password]{{width:100%;background:#241a33;border:1px solid #3a2c4f;
-color:#f3eefb;border-radius:8px;padding:13px;font-size:16px;margin-bottom:12px;
+h1{{font-size:18px;margin:0 0 6px;color:#0e1726}} p{{color:#616161;font-size:13.5px;line-height:1.55;margin:0 0 16px}}
+b{{color:#0067b8}} input[type=password]{{width:100%;background:#fff;border:1px solid #d1d1d1;
+color:#262626;border-radius:8px;padding:13px;font-size:16px;margin-bottom:12px;
 min-height:48px;font-family:inherit}}
-button{{width:100%;background:#FCE300;color:#241a33;border:none;border-radius:8px;
+button{{width:100%;background:#0078d4;color:#fff;border:none;border-radius:8px;
 padding:14px;font-weight:800;font-size:16px;min-height:48px;cursor:pointer;font-family:inherit}}
-.err{{color:#ff8fa6;font-size:13px;margin-bottom:12px}}
+.err{{color:#a4262c;font-size:13px;margin-bottom:12px}}
 </style></head><body><div class="box">
-<div class="logo">PF</div>
+<div class="logo">{config.ORG_MARK}</div>
 <h1>Authorise access</h1>
-<p><b>{client_name}</b> is requesting access to the Planet Fitness Group governed
-corpus. It will be able to read approved documents and run governed queries.
+<p><b>{client_name}</b> is requesting access to the {config.corpus_name()}. It will be
+able to read approved documents and run governed queries.
 Every call it makes is logged.</p>
 {err}
 <form method="post" action="/oauth/authorize">{hidden}

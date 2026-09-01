@@ -1,7 +1,7 @@
 """Verify the ledger against the contractual obligations it was built for."""
 import json, sys, urllib.parse, urllib.request as U
 
-BASE = "http://localhost:8123"
+BASE = "http://localhost:8124"
 FAILS = []
 
 

@@ -68,7 +68,7 @@ RULE_SCHEMA = {
 }
 
 COMPILE_SYSTEM = f"""You compile an organisation's written policy into enforceable rules
-for a data governance system at Planet Fitness Group.
+for a data governance system{" " + config.org_clause("at ") if config.org_clause() else ""}.
 
 You may ONLY use these actions:
   deny_ingest      refuse the file entirely, it is deleted and never stored

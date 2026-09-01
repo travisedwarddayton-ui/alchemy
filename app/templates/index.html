@@ -8,12 +8,14 @@
      user-scalable is deliberately NOT disabled: pinch zoom is an accessibility
      feature, and a layout that needs it disabled is a layout that is broken. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#582C83">
-<title>PFG AI Governance</title>
+<meta name="theme-color" content="#0078d4">
+<title>{{ product }}</title>
 <style>
 :root{
   /* PF purple carries the brand; a brighter violet carries interaction. */
-  --brand:#582C83; --brand-soft:#F1EAF8;
+  /* House palette. The mark and the accent are the only brand surface in
+     this file, so a deployment recolours by changing these two values. */
+  --brand:#0078d4; --brand-soft:#E6EFFD;
   --accent:#4C2FE0; --accent-hi:#3A1FC0; --accent-soft:#EEEBFD;
   --bg:#ECECEF; --panel:#FFFFFF; --panel-2:#F7F7FA;
   --line:#E2E2E9; --line-2:#EDEDF2;
@@ -570,7 +572,7 @@ kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-
   background:var(--panel-2);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 th.pvcol,td.pvcol{background:#FAF9FE}
 th.pvcol{color:var(--accent)}
-.chip.doc{background:#E9EEFB;color:#2A4FA8} .chip.txn{background:#F1EAF8;color:var(--brand)}
+.chip.doc{background:#E9EEFB;color:#2A4FA8} .chip.txn{background:#E6EFFD;color:var(--brand)}
 /* =================================================================== LINEAGE
    Drawn at natural size and panned, rather than scaled to fit. Seven stages of
    card sized nodes do not fit a laptop, and shrinking them to fit is how a
@@ -623,10 +625,10 @@ th.pvcol{color:var(--accent)}
      ================================================================== -->
 <div id="intro">
   <div class="bar">
-    <div class="logo">PF</div>
+    <div class="logo">{{ mark }}</div>
     <div>
-      <h1>Planet Fitness</h1>
-      <p class="sub">AI Governance Layer</p>
+      <h1>{{ wordmark }}</h1>
+      <p class="sub">{{ tagline }}</p>
     </div>
     <div class="sp"></div>
     <!-- The long label is the friendlier one and it fits on a laptop. On a
@@ -736,10 +738,10 @@ th.pvcol{color:var(--accent)}
 
 <header>
   <div class="brand">
-    <div class="logo">PF</div>
+    <div class="logo">{{ mark }}</div>
     <div>
-      <h1>Planet Fitness</h1>
-      <p class="sub">AI Governance Layer</p>
+      <h1>{{ wordmark }}</h1>
+      <p class="sub">{{ tagline }}</p>
     </div>
   </div>
   <!-- Grouped by what a person came to do, not by what fit on one line. The
@@ -777,7 +779,7 @@ th.pvcol{color:var(--accent)}
 
   <div class="card">
     <div class="row" style="margin-bottom:14px">
-      <label class="fld">Brand
+      <label class="fld">{{ partition_label }}
         <select id="brand">
           {% for b in brands %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
         </select>
@@ -804,7 +806,7 @@ th.pvcol{color:var(--accent)}
   <div class="card">
     <h3>Documents</h3>
     <table class="tbl"><thead><tr>
-      <th>File</th><th>Type</th><th>Brand</th><th>Status</th><th>Access</th>
+      <th>File</th><th>Type</th><th>{{ partition_label }}</th><th>Status</th><th>Access</th>
       <th>Sensitivity</th><th>Category</th><th>PII</th><th class="right">Size</th>
     </tr></thead><tbody id="docs"></tbody></table>
   </div>
@@ -832,7 +834,7 @@ th.pvcol{color:var(--accent)}
       <p class="muted" style="font-size:12.5px">A Charte IA, a GDPR note, a Qualiopi requirement.
          PDF, Word, PowerPoint or text.</p>
       <input type="file" id="pfile" hidden>
-      <div class="row"><button class="btn ghost" id="pfgo">Choose policy file</button>
+      <div class="row"><button class="btn ghost" id="polgo">Choose policy file</button>
         <span id="pfname" class="muted"></span></div>
     </div>
   </div>
@@ -858,7 +860,7 @@ th.pvcol{color:var(--accent)}
 <!-- ================================================== SOURCES (gaps 1,2,3,12) -->
 <section id="integrations">
   <h2>Integrations</h2>
-  <p class="lede">Every system PFG runs, and the assistant that reads the result.
+  <p class="lede">Every system the organisation runs, and the assistant that reads the result.
      Today documents arrive by hand; the tinted columns are what scheduled
      ingestion would look like. <span class="gapref">GAPS 1, 2, 3, 12</span></p>
 
@@ -1007,7 +1009,7 @@ th.pvcol{color:var(--accent)}
       <th>Last seen</th></tr></thead><tbody id="userrows"></tbody></table>
     <div class="pvnote">The console has no authentication today, so the record reads
       <code>console (unauthenticated) from &lt;ip&gt;</code>. Honest, and not what
-      <b>contrôle d'accès nominatif</b> requires.</div>
+      named access control requires.</div>
   </div>
 
   <div class="card pv">
@@ -1015,17 +1017,17 @@ th.pvcol{color:var(--accent)}
     <p class="lede" style="margin:0 0 12px">A rule scoped to one brand, which the
        rule language cannot currently express.</p>
     <div class="rule off">
-      <div class="top"><span class="nm">les_mills_stays_in_les_mills</span>
+      <div class="top"><span class="nm">unit_stays_in_unit</span>
         <span class="badge b-block">block</span>
         <span class="badge b-mode-upload">deny_ingest</span>
         <span class="chip">draft</span></div>
-      <div class="desc">Les Mills Italy material must not be reachable from any other
-        brand's questions.</div>
-      <div class="when">when {"brand_in":["Les Mills Italy"],"asked_from_not":["Les Mills Italy"]}</div>
+      <div class="desc">One business unit's material must not be reachable from
+        another unit's questions.</div>
+      <div class="when">when {"brand_in":["Unit A"],"asked_from_not":["Unit A"]}</div>
     </div>
     <div class="pvnote">Every ledger entry already carries a <code>scope</code>. The
-      rule schema has no <code>brand_in</code>, so <b>cloisonnement</b> is recorded
-      but not enforceable. Five lines of schema.</div>
+      rule schema has no <code>brand_in</code>, so partition is recorded but not
+      enforceable. Five lines of schema.</div>
   </div>
 </section>
 
@@ -1053,7 +1055,7 @@ function bytes(n){ if(!n) return '0 B'; const u=['B','KB','MB','GB','TB']; let i
    Three steps because the product is three steps. Shown once, then it gets out
    of the way: an explainer that reappears every visit stops being an explainer
    and becomes an obstacle. */
-const SEEN = 'pfg_intro_seen_v1';
+const SEEN = 'alchemy_intro_seen_v1';
 let islide = 0;
 
 function renderIntro(){
@@ -1146,26 +1148,26 @@ const MOCK_ACTIONS = [
   ['Archive superseded campaign brief','SharePoint','Claude (Marketing)','Replaced by a newer brief on 14 July'],
 ];
 const MOCK_TAXONOMY = [
-  ['club', 92, '“Planet Fitness Lyon Part-Dieu”, “club partenaire”', 9],
-  ['fitness programme', 88, '“BODYPUMP”, “Les Mills”, “programme certifiant”', 11],
-  ['job role', 81, '“Directeur”, “Mentor”, “responsable administratif et financier”', 7],
-  ['contract clause', 76, '“clause rouge”, “avenant”, “change request”', 4],
-  ['certification', 71, '“CQP”, “Qualiopi”, “titre professionnel”', 5],
+  ['site', 92, '“named site”, “partner site”, “branch”', 9],
+  ['offering', 88, '“named product”, “service line”, “programme”', 11],
+  ['job role', 81, '“director”, “manager”, “head of finance”', 7],
+  ['contract clause', 76, '“penalty clause”, “amendment”, “change request”', 4],
+  ['certification', 71, '“ISO 27001”, “accreditation”, “named scheme”', 5],
 ];
 const MOCK_ELEMS = [
-  ['directorate','dimension','one per document','direction, département, service','—'],
-  ['sensitivity','dimension','one per document','confidentialité, niveau','—'],
-  ['entity_type','dimension','many per document','type d’entité','—'],
-  ['document_count','metric','document','nombre de documents','yes'],
-  ['money_total','metric','mention','montant total, TJM cumulé','yes'],
+  ['department','dimension','one per document','directorate, division, service','—'],
+  ['sensitivity','dimension','one per document','confidentiality, level','—'],
+  ['entity_type','dimension','many per document','kind of entity','—'],
+  ['document_count','metric','document','number of documents','yes'],
+  ['money_total','metric','mention','total amount, day rate total','yes'],
   ['entity_mentions','metric','mention','occurrences','yes'],
 ];
 const MOCK_QUALITY = [
-  ['sensitivity', 94, 21, 'Elric Plumeau, 2 Aug'],
-  ['business_category', 88, 21, 'Elric Plumeau, 2 Aug'],
-  ['contains_personal_data', 97, 21, 'Simon Liotard, 2 Aug'],
+  ['sensitivity', 94, 21, 'Data owner, 2 Aug'],
+  ['business_category', 88, 21, 'Data owner, 2 Aug'],
+  ['contains_personal_data', 97, 21, 'Finance lead, 2 Aug'],
   ['language', 100, 21, 'auto'],
-  ['entity_type', 34, 21, 'Elric Plumeau, 2 Aug'],
+  ['entity_type', 34, 21, 'Data owner, 2 Aug'],
 ];
 const MOCK_NER = [
   ['LLM, qwen3-30b (today)','0','0','0','~6 s','n/a'],
@@ -1173,9 +1175,9 @@ const MOCK_NER = [
   ['GLiNER + pattern matchers','142','—','—','0.10 s','—'],
 ];
 const MOCK_USERS = [
-  ['Elric Plumeau','Administrator','Group','Entra ID (SSO)','4 min ago'],
-  ['Simon Liotard','Finance','Group · Finance','Entra ID (SSO)','1 h ago'],
-  ['Vanessa','Owner','Group','Entra ID (SSO)','yesterday'],
+  ['Data owner','Administrator','Group','Entra ID (SSO)','4 min ago'],
+  ['Finance lead','Finance','Group · Finance','Entra ID (SSO)','1 h ago'],
+  ['Executive sponsor','Owner','Group','Entra ID (SSO)','yesterday'],
   ['Claude (claude.ai)','Assistant','Group','OAuth connector','2 min ago'],
   ['Agent install','Assistant','Group','Bearer token, 90 d','—'],
 ];
@@ -1652,7 +1654,7 @@ $('#ptgo').onclick = async () => {
     loadRules();
   } finally { $('#ptgo').disabled=false; $('#ptgo').textContent='Compile to rules'; }
 };
-$('#pfgo').onclick = () => $('#pfile').click();
+$('#polgo').onclick = () => $('#pfile').click();
 $('#pfile').onchange = async () => {
   const f=$('#pfile').files[0]; if(!f) return;
   $('#pfname').textContent = 'compiling '+f.name+' …';

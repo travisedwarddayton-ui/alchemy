@@ -73,7 +73,7 @@ async def lifespan(_app: FastAPI):
         yield
 
 
-app = FastAPI(title="PFG AI Governance", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title=config.PRODUCT_NAME, version="0.1.0", lifespan=lifespan)
 from fastapi.middleware.cors import CORSMiddleware
 
 # claude.ai runs in a browser. Without CORS the preflight fails and the connector
@@ -187,6 +187,13 @@ def index(request: Request):
         "brands": config.BRANDS,
         "llm_ok": llm.available(),
         "model": config.LLM_MODEL,
+        # Identity is configuration, so the masthead is too. With no organisation
+        # set the product speaks for itself rather than inventing a client.
+        "product": config.PRODUCT_NAME,
+        "tagline": config.PRODUCT_TAGLINE,
+        "wordmark": config.ORG_NAME or config.PRODUCT_NAME,
+        "mark": config.ORG_MARK,
+        "partition_label": config.PARTITION_LABEL,
     })
 
 
@@ -485,7 +492,7 @@ def connect_claude(request: Request):
         # NOT carry the URL: no documented parameter does that, and inventing
         # one would produce a button that silently does half a job.
         "claude_dialog": "https://claude.ai/settings/connectors?modal=add-custom-connector",
-        "cli": f"claude mcp add --scope user --transport http pfg {url}",
+        "cli": f"claude mcp add --scope user --transport http alchemy {url}",
         "oauth": {"dcr": True, "client_id_required": False},
         "clients": clients,
         "connected": bool(connected),
@@ -504,7 +511,7 @@ def connect_agent_token(request: Request, label: str = Form("Agent install"),
     This is the only genuinely automatable path, and it exists because Claude
     Code accepts a fixed credential at add time instead of a browser sign in:
 
-        claude mcp add --transport http pfg <url> --header "Authorization: Bearer <token>"
+        claude mcp add --transport http alchemy <url> --header "Authorization: Bearer <token>"
 
     What it does NOT do is install into claude.ai on the web. Connectors sync
     from claude.ai down into the CLI when you sign in, not the other way, and
@@ -515,9 +522,9 @@ def connect_agent_token(request: Request, label: str = Form("Agent install"),
     res = oauth.issue_agent_token(label, oauth.resource_uri(request),
                                   ttl_days=max(1, min(int(ttl_days), 365)))
     url = oauth.base_url(request) + "/mcp/"
-    res["command"] = (f'claude mcp add --scope user --transport http pfg {url} '
+    res["command"] = (f'claude mcp add --scope user --transport http alchemy {url} '
                       f'--header "Authorization: Bearer {res["token"]}"')
-    res["mcp_json"] = {"mcpServers": {"pfg": {
+    res["mcp_json"] = {"mcpServers": {"alchemy": {
         "type": "http", "url": url,
         "headers": {"Authorization": f"Bearer {res['token']}"}}}}
     return res
@@ -549,7 +556,7 @@ def managed_mcp(request: Request, exclusive: bool = True):
     claude.ai connectors unless `allowAllClaudeAiMcps` is set in managed settings.
     """
     url = oauth.base_url(request) + "/mcp/"
-    body = {"mcpServers": {"pfg-governed-corpus": {"type": "http", "url": url}}}
+    body = {"mcpServers": {"alchemy-governed-corpus": {"type": "http", "url": url}}}
     payload = json.dumps(body, indent=2) + "\n"
     return Response(
         content=payload, media_type="application/json",
@@ -562,7 +569,7 @@ def connect_deployment(request: Request):
     """What the administrator needs to know to deploy that file."""
     url = oauth.base_url(request) + "/mcp/"
     return {
-        "file": {"mcpServers": {"pfg-governed-corpus": {"type": "http", "url": url}}},
+        "file": {"mcpServers": {"alchemy-governed-corpus": {"type": "http", "url": url}}},
         "paths": MANAGED_PATHS,
         "download": "/api/connect/managed-mcp.json",
         "notes": [
@@ -1033,7 +1040,7 @@ def audit(limit: int = 100, action_prefix: str = "", doc_id: str = "",
 # ------------------------------------------------------------------------- oauth
 # claude.ai will not add a custom connector without an OAuth server. It attempts
 # Dynamic Client Registration first, so /oauth/register must exist or you get
-# "Couldn't register with pfg's sign-in service".
+# "Couldn't register with this server's sign-in service".
 @app.get("/.well-known/oauth-protected-resource")
 @app.get("/.well-known/oauth-protected-resource/mcp")
 def oauth_prm(request: Request):

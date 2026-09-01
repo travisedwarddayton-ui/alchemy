@@ -13,7 +13,7 @@ check("folder at the zip root, not a bare SKILL.md",
       all("/" in n for n in names) and any(n.endswith("/SKILL.md") for n in names),
       ", ".join(names))
 
-body = z.read("pfg-governed-corpus/SKILL.md").decode()
+body = z.read("alchemy-governed-corpus/SKILL.md").decode()
 m = re.match(r"^---\n(.*?)\n---\n(.*)$", body, re.S)
 check("has YAML frontmatter", bool(m))
 fm, md = m.group(1), m.group(2)
@@ -43,7 +43,7 @@ check("covers refusals", "refusal" in md.lower())
 check("tells it not to route around a refusal",
       "route around" in md.lower())
 
-ref = z.read("pfg-governed-corpus/REFERENCE.md").decode()
+ref = z.read("alchemy-governed-corpus/REFERENCE.md").decode()
 check("reference generated from the live views",
       "v_documents" in ref and "v_governance" in ref)
 check("reference carries live column types", "| Column | Type |" in ref)

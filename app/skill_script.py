@@ -18,23 +18,23 @@ that variable.
 # while the script pointed at the public host. An artifact that contradicts
 # itself is worse than one that is simply wrong.
 SCRIPT_TEMPLATE = r'''#!/usr/bin/env python3
-"""Query the Planet Fitness governed corpus over MCP, using only the standard
+"""Query the governed corpus over MCP, using only the standard
 library so nothing has to be installed first.
 
-    python pfg_query.py probe
-    python pfg_query.py tools           --token at_...
-    python pfg_query.py catalogue       --token at_...
-    python pfg_query.py sql "SELECT count(*) n FROM v_documents" --token at_...
+    python alchemy_query.py probe
+    python alchemy_query.py tools           --token at_...
+    python alchemy_query.py catalogue       --token at_...
+    python alchemy_query.py sql "SELECT count(*) n FROM v_documents" --token at_...
 """
 import argparse, json, sys, urllib.error, urllib.request
 
-BASE = "__PFG_BASE__"
+BASE = "__ALCHEMY_BASE__"
 
 # Cloudflare 403s the literal default agent "Python-urllib/3.x". Every other
 # value passes, including none at all. Without this the request fails at the
 # edge and looks exactly like a blocked sandbox, which is a different problem
 # with a different owner.
-UA = "pfg-governed-corpus-skill/1.0"
+UA = "alchemy-governed-corpus-skill/1.0"
 
 
 def _post(path, payload, token, session=None):
@@ -62,7 +62,7 @@ class Mcp:
         r, sid = _post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                 "params": {"protocolVersion": "2025-06-18",
                                            "capabilities": {},
-                                           "clientInfo": {"name": "pfg-skill",
+                                           "clientInfo": {"name": "alchemy-skill",
                                                           "version": "1"}}}, token)
         self.sid = sid
         if not r or "result" not in r:
@@ -122,7 +122,7 @@ def main():
                     f"BLOCKED BEFORE LEAVING THE SANDBOX: HTTP {e.code}"
                     + (f", x-deny-reason: {deny}" if deny else "") + ".\n"
                     "This is the sandbox's own egress proxy refusing the host, not "
-                    "the PFG server. The allowlist covers package managers and "
+                    "this server. The allowlist covers package managers and "
                     "GitHub; this host is not on it.\n"
                     "OWNER: an administrator, under Organization settings, "
                     "Capabilities, network egress. Nothing here can change it, and "
@@ -165,4 +165,4 @@ if __name__ == "__main__":
 
 def script_for(base_url: str) -> str:
     """Bind the script to the origin this server is actually reachable on."""
-    return SCRIPT_TEMPLATE.replace("__PFG_BASE__", base_url.rstrip("/"))
+    return SCRIPT_TEMPLATE.replace("__ALCHEMY_BASE__", base_url.rstrip("/"))

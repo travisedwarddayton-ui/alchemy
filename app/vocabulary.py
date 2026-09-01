@@ -50,13 +50,20 @@ UNIVERSAL_CATEGORIES: dict[str, str] = {
     "unclassified": "Could not be determined. Never guess in order to avoid this.",
 }
 
-# Nouns this tenant uses that the universal set does not carry. Data, not code.
-# Override with TENANT_CATEGORIES as a JSON object of {name: definition}.
-TENANT_CATEGORIES: dict[str, str] = json.loads(os.getenv("TENANT_CATEGORIES", json.dumps({
-    "training": "Courses, certifications, instructor and trainee records, Qualiopi "
-                "and DREETS evidence. Distinct from `people`, which is internal HR.",
-    "audiovisual": "Video and audio production, creative assets, rushes and edits.",
-}))) if os.getenv("TENANT_CATEGORIES", "").strip() != "off" else {}
+# Nouns this tenant uses that the universal set does not carry. Data, not code,
+# and EMPTY by default: a category shipped in the product is a category every
+# deployment inherits whether it has that kind of document or not.
+#
+# Set TENANT_CATEGORIES to a JSON object of {name: definition}. Definitions are
+# not optional. A label the prompt does not explain is a label the model will
+# misuse, and the boundary against the nearest universal category is the part
+# that does the work:
+#
+#   TENANT_CATEGORIES='{"training": "Courses, certifications, instructor and
+#   trainee records, certification evidence. Distinct from `people`, which is
+#   internal HR."}'
+TENANT_CATEGORIES: dict[str, str] = json.loads(os.getenv("TENANT_CATEGORIES", "{}")) \
+    if os.getenv("TENANT_CATEGORIES", "").strip() != "off" else {}
 
 CATEGORIES: dict[str, str] = {**UNIVERSAL_CATEGORIES, **TENANT_CATEGORIES}
 
@@ -92,9 +99,9 @@ CATEGORY_SYNONYMS: dict[str, str] = {
 }
 
 # ------------------------------------------------------------------- entity type
-# The failure this replaces: `club` was carrying Les Mills, HBX, Jobifit and
-# DEV-ID Marseille, which are brands and companies, and `programme` was carrying
-# Microsoft Teams, Power Automate and Salesforce, which are software. Both labels
+# The failure this replaces: one tenant label was carrying brand and company
+# names, which are organisations, and another was carrying Microsoft Teams,
+# Power Automate and Salesforce, which are software. Both labels
 # were being used for the thing next to them in meaning, because the other seven
 # labels were never explained. Every label below carries a definition and, where
 # it is easily confused with a neighbour, an explicit boundary.
@@ -138,16 +145,20 @@ UNIVERSAL_ENTITY_TYPES: dict[str, str] = {
 # organisation, and collected Synology, AWS and LinkedIn. A label that has to be
 # argued out of a wrong reading in the prompt is a label that should be renamed,
 # because the prompt competes with the word and the word usually wins.
-TENANT_ENTITY_TYPES: dict[str, str] = json.loads(os.getenv("TENANT_ENTITY_TYPES", json.dumps({
-    "club_site": "One physical fitness club, gym or studio: a CUSTOMER or partner "
-                 "site, usually with a town or a street in its name. Not a brand "
-                 "and not a company. `Les Mills` is an organisation; `Fitness "
-                 "Park Lyon Part-Dieu` is a club_site.",
-    "class_format": "A named group exercise or training class delivered to members "
-                    "in a club, for example BODYPUMP or Aquadynamic. It is a thing "
-                    "a person attends. NEVER software, a platform or an IT product: "
-                    "those are `system`, whatever they are called.",
-}))) if os.getenv("TENANT_ENTITY_TYPES", "").strip() != "off" else {}
+# Empty by default, same rule as the categories. A worked pair, from a fitness
+# operator, shows the shape and in particular the boundary each definition has
+# to draw against the universal type it sits next to:
+#
+#   TENANT_ENTITY_TYPES='{
+#     "club_site": "One physical club, gym or studio: a CUSTOMER or partner site,
+#        usually with a town or a street in its name. Not a brand and not a
+#        company. `Acme Group` is an organisation; `Fitness Park Lyon` is a
+#        club_site.",
+#     "class_format": "A named group exercise class delivered to members in a
+#        club. A thing a person attends. NEVER software, a platform or an IT
+#        product: those are `system`, whatever they are called."}'
+TENANT_ENTITY_TYPES: dict[str, str] = json.loads(os.getenv("TENANT_ENTITY_TYPES", "{}")) \
+    if os.getenv("TENANT_ENTITY_TYPES", "").strip() != "off" else {}
 
 ENTITY_TYPES: dict[str, str] = {**UNIVERSAL_ENTITY_TYPES, **TENANT_ENTITY_TYPES}
 
@@ -209,7 +220,12 @@ def _canonical(value: str, allowed: dict[str, str], synonyms: dict[str, str],
     if key in allowed:
         return key, key != str(value)
     if key in synonyms:
-        return synonyms[key], True
+        # A synonym may point at a TENANT label this deployment does not define,
+        # now that the extension is configuration rather than a shipped default.
+        # Emitting it would put a value in the database that no rule can match,
+        # which is the precise failure this module exists to prevent.
+        target = synonyms[key]
+        return (target, True) if target in allowed else (fallback, True)
     # A compound like "sales_and_marketing" resolves if exactly one member matches.
     parts = {synonyms.get(p, p) for p in key.split("_")}
     hits = parts & set(allowed)
@@ -228,16 +244,25 @@ def canonical_entity_type(value: str) -> tuple[str, bool]:
 
 # Specific beats generic when windows disagree. `other` is always the loser: a
 # window that could not decide should not outvote one that could.
-TYPE_PRIORITY = ["person", "organisation", "system", "class_format", "club_site",
+# Universal types only. A tenant label is not listed here because the tenant
+# set is configuration, and `_rank` places any unlisted label just above `other`,
+# which is the only type a specific label has to beat.
+TYPE_PRIORITY = ["person", "organisation", "system",
                  "product", "document", "role", "money", "date", "location",
                  "metric", "concept", "other"]
+
+
+def _rank(etype: str) -> float:
+    if etype in TYPE_PRIORITY:
+        return TYPE_PRIORITY.index(etype)
+    return TYPE_PRIORITY.index("other") - 0.5
 
 
 def reconcile_types(counts: dict[tuple[str, str], int]) -> tuple[dict[tuple[str, str], int], int]:
     """Collapse each value to a single type, and report how many disagreed.
 
     Entity extraction runs per window, and nothing used to reconcile across them,
-    so `Power BI` could be a system in one window and a class_format in the next
+    so `Power BI` could be a system in one window and a product in the next
     and BOTH rows were kept. Six percent of distinct values carried conflicting
     types that way. A downstream rule keyed on the type then matches or misses
     depending on which row it happens to read, which is the same class of failure
@@ -253,9 +278,7 @@ def reconcile_types(counts: dict[tuple[str, str], int]) -> tuple[dict[tuple[str,
     for value, types in by_value.items():
         if len(types) > 1:
             conflicts += 1
-        best = max(types.items(),
-                   key=lambda kv: (kv[1], -TYPE_PRIORITY.index(kv[0])
-                                   if kv[0] in TYPE_PRIORITY else -99))
+        best = max(types.items(), key=lambda kv: (kv[1], -_rank(kv[0])))
         out[(best[0], value)] = sum(types.values())
     return out, conflicts
 

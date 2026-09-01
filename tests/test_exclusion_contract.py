@@ -6,7 +6,7 @@ whole point of the control is what Claude can reach.
 import base64, hashlib, json, re, secrets, sys, urllib.parse
 import urllib.request as U
 
-BASE = "http://localhost:8123"
+BASE = "http://localhost:8124"
 
 
 def _operator_token():
@@ -18,7 +18,7 @@ def _operator_token():
     could still mutate anonymously would mean the control was not real.
     """
     import subprocess
-    out = subprocess.run(["sudo", "docker", "logs", "pfg-governance"],
+    out = subprocess.run(["sudo", "docker", "logs", "alchemy"],
                          capture_output=True, text=True)
     pw = ""
     for line in reversed((out.stdout + out.stderr).splitlines()):
@@ -83,7 +83,7 @@ def get_token():
         "response_type": "code", "client_id": cid,
         "redirect_uri": "http://localhost/cb", "code_challenge": chal,
         "code_challenge_method": "S256", "resource": resource,
-        "scope": "pfg:read", "state": "xyz"})
+        "scope": "alchemy:read", "state": "xyz"})
     st, body, hdr = http("GET", "/oauth/authorize?" + q, allow_redirect=False)
     loc = hdr.get("Location") or hdr.get("location") or ""
     code = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query).get("code", [None])[0]

@@ -13,7 +13,7 @@ aspirational, and three of them were not satisfiable by the previous design:
   record could not name a person, a connector or a session, so "who asked" was
   unanswerable and a 72 hour breach notification could not be scoped.
 * **Cloisonnement.** Nothing carried a partition, so no query could answer
-  "what did AI reach inside Les Mills Italy".
+  "what did AI reach inside one named business unit".
 * **Data subject rights.** There was no erasure path at all.
 
 And one correctness defect underneath all of it. The chain append was
@@ -78,7 +78,7 @@ CHAIN_V2 = 2
 
 LEDGER_PATH = os.getenv(
     "LEDGER_PATH",
-    str(Path(getattr(config, "DUCKDB_PATH", "/data/duckdb/pfg.duckdb")).parent.parent
+    str(Path(getattr(config, "DUCKDB_PATH", "/data/duckdb/alchemy.duckdb")).parent.parent
         / "ledger" / "ledger.db"))
 
 SCHEMA = """
@@ -163,7 +163,7 @@ class Actor:
 
 
 CURRENT_ACTOR: contextvars.ContextVar[Actor] = contextvars.ContextVar(
-    "pfg_actor", default=Actor())
+    "alchemy_actor", default=Actor())
 
 
 @contextmanager

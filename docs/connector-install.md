@@ -36,7 +36,8 @@ Which reframes the goal. The verb we want is not *install it into their account*
 It is **make it already be there when they log in**. That verb is reachable, and
 half of it is ours to build.
 
-For PFG that is already the difference between seventy actions and one.
+In a company of a hundred people that is the difference between one action
+and a hundred.
 
 ## The file route, which is better than a button
 
@@ -65,12 +66,12 @@ refuses outright: *"enterprise MCP configuration is active and has exclusive
 control over MCP servers"*. So Claude Code reaches no MCP server the
 administrator has not approved.
 
-I first wrote that this addressed `Usage IA non gouverné` and the twenty five
-people in shadow IT. **That was wrong and it shipped in the UI before it was
-caught.** PFG's shadow IT is thirty five ChatGPT accounts on Planet Fitness
-addresses, people pasting into a browser. This file restricts MCP servers inside
-Claude Code. The two do not touch. It is a real control over one surface used by
-four people, and nothing more.
+I first wrote that this addressed ungoverned AI use across the business. **That
+was wrong and it shipped in the UI before it was caught.** Ungoverned AI use is
+typically dozens of personal accounts on a public assistant, people pasting into
+a browser. This file restricts MCP servers inside Claude Code. The two do not
+touch. It is a real control over one surface used by a handful of people, and
+nothing more.
 
 **It carries no credential, deliberately.** The documentation warns that any user
 on the machine can read the file, and a shared secret would also destroy the point
@@ -86,7 +87,7 @@ Two limits, stated so nobody rediscovers them:
 
 ### A Skill can reach the server itself, and it is governed
 
-Tested rather than assumed. `scripts/pfg_query.py` inside the Skill speaks MCP to
+Tested rather than assumed. `scripts/alchemy_query.py` inside the Skill speaks MCP to
 the same server over plain HTTPS with **only the standard library**, because the
 sandbox's default egress is package managers only and anything needing
 `pip install` would fail for an unrelated reason.
@@ -195,25 +196,25 @@ currently satisfied with an honest placeholder and a default.
 ### Phase 2, ours, needs a test IdP
 
 8. Stand up a free Okta developer tenant, configure it as the trusted issuer, and
-   run the flow end to end. **We can prove EMA works without PFG and without
-   waiting for Entra.** Do not claim the capability until this passes.
+   run the flow end to end. **We can prove EMA works without a client and
+   without waiting for Entra.** Do not claim the capability until this passes.
 
 ### Phase 3, blocked on Anthropic
 
 9. **Client side EMA support for Microsoft Entra.** The specification is IdP
    agnostic and names Azure AD explicitly; the Okta only limitation is Claude's
-   client support at launch. PFG runs a Microsoft estate, so this is the gate.
-   Ask for the timeline rather than guess at it.
+   client support at launch. Most target companies run a Microsoft estate, so
+   this is the gate. Ask for the timeline rather than guess at it.
 10. **Ask for a parameter on the add dialog.** A single query parameter carrying
     the server URL would turn the button we already have into a true one click
     for every user not covered by EMA. It is the cheapest possible change on
     their side and we are certainly not the only ones who want it.
 
-### Phase 4, blocked on PFG
+### Phase 4, blocked on the client
 
-11. Their DSI registers the connector in Entra and scopes it to directorate
-    groups. At that point a new starter has the governed corpus on day one and an
-    leaver loses it at deprovisioning, both without anyone touching this app.
+11. Their IT registers the connector in Entra and scopes it to department groups.
+    At that point a new starter has the governed corpus on day one and a leaver
+    loses it at deprovisioning, both without anyone touching this app.
 
 ### Worth doing now, cheap
 

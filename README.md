@@ -1,10 +1,18 @@
-# PFG AI Governance, PoC
+# Alchemy
 
-A single Docker container that lets a client upload any file, classifies and
-governs it locally, and exposes the approved result to Claude over MCP.
+A single Docker container that takes any file a business has, classifies and
+governs it on hardware you control, and exposes only the approved result to
+Claude over MCP.
 
-The commercial point: it **is** the data warehouse. A client with no warehouse
+The commercial point: it **is** the data warehouse. A company with no warehouse
 qualifies, because the container ships one.
+
+**Identity is configuration.** Nothing here is named after a client. `ORG_NAME`,
+`PRODUCT_NAME`, `PARTITION_LABEL`, `PARTITIONS` and the tenant vocabularies are
+environment data, so a second deployment is a different environment rather than a
+fork. With no organisation set, the prompts simply do not name one, which is the
+only safe default: an invented client in a classification prompt steers every
+decision the system makes.
 
 ```
 UI ──upload──▶ MinIO quarantine
@@ -39,7 +47,7 @@ Requires a vLLM (or any OpenAI compatible endpoint) reachable from the container
 
 ```bash
 docker compose up -d --build
-open http://localhost:8123          # UI
+open http://localhost:8124          # UI
 ```
 
 `docker-compose.yml` uses a **user defined network on purpose**: this host's ufw
@@ -48,22 +56,23 @@ which does not match. Compose networks get `br-*` names and do.
 
 | Endpoint | |
 |---|---|
-| **https://pfg.realtimedata.ai** | public UI |
-| **https://pfg.realtimedata.ai/mcp/** | public MCP, OAuth protected (trailing slash) |
-| `http://localhost:8123` | UI, local |
-| `http://localhost:8123/mcp/` | MCP, local |
-| `http://localhost:8123/health` | health, model status, audit chain |
-| `http://localhost:9101` | MinIO console |
+| `http://localhost:8124` | UI |
+| `http://localhost:8124/mcp/` | MCP, OAuth protected (trailing slash) |
+| `http://localhost:8124/health` | health, model status, audit chain |
+| `http://localhost:9102` | MinIO console |
+
+Ports 8124 and 9102, not 8123 and 9101, so this runs alongside the governance
+PoC it was cloned from without either touching the other's volume.
 
 ## Connecting Claude
 
 **claude.ai** Settings, Connectors, Add custom connector, URL
-`https://pfg.realtimedata.ai/mcp/`. Leave the OAuth Client ID blank: the server
+`https://<your-host>/mcp/`. Leave the OAuth Client ID blank: the server
 implements **Dynamic Client Registration**, so claude.ai registers itself. You
 will be sent to an approval page and asked for the access passphrase.
 
-**Claude Code** `claude mcp add --scope user --transport http pfg
-https://pfg.realtimedata.ai/mcp/` then `/mcp` in a session to run the OAuth flow.
+**Claude Code** `claude mcp add --scope user --transport http alchemy
+https://<your-host>/mcp/` then `/mcp` in a session to run the OAuth flow.
 
 The passphrase is `OAUTH_PASSPHRASE` in `docker-compose.yml`. If unset a random
 one is generated at boot and printed to the container log, so the endpoint is
@@ -73,7 +82,7 @@ never unintentionally open.
 
 claude.ai will not add a custom connector without one. It probes
 `/.well-known/oauth-protected-resource`, then attempts Dynamic Client
-Registration; a 404 there produces *"Couldn't register with pfg's sign-in
+Registration; a 404 there produces *"Couldn't register with this server's sign-in
 service"*. CAO on this host has OAuth but no DCR, which is why its client ID had
 to be entered by hand. This one implements DCR so that step disappears.
 
@@ -94,25 +103,18 @@ Design points worth keeping if this is productised:
 
 ## Deployment and reboot persistence
 
-Public hostname is a Cloudflare **named tunnel**, built to match the as-built
-pattern already used by apostles and nyu on this host.
+There is no public hostname in this repo, deliberately. A deployment gets one,
+and the shape that has worked is a Cloudflare **named tunnel** to
+`http://localhost:8124`, with the tunnel token in a mode 600 file outside the
+repo and a systemd unit that is `enabled` rather than started by hand.
 
-| Piece | |
-|---|---|
-| Tunnel | `pfg`, id `d7a420b2-1224-41a4-84af-a47fc039bb78`, remotely managed |
-| Ingress | `pfg.realtimedata.ai` to `http://localhost:8123` |
-| DNS | CNAME `pfg` to `<tunnel-id>.cfargotunnel.com`, proxied |
-| Service | `cloudflared-pfg.service`, enabled, `--protocol http2` |
-| Boot delay | drop-in copied from apostles: ordered after Proton VPN plus a 20s settle |
-| Watchdog | added to `cf-tunnel-watchdog.sh`, heals the zombie-connection boot bug |
-| Token | `~/.config/cloudflare/pfg-tunnel-token`, mode 600 |
+Two things learned the hard way and worth carrying into any deployment:
 
-Survives reboot through three independent things, all verified enabled:
-`docker.service` enabled at boot, the container carries
-`restart: unless-stopped`, and `cloudflared-pfg.service` is enabled.
-
-`--protocol http2` is mandatory on this host. Without it the tunnel comes up but
-the edge serves 1033.
+* `--protocol http2` on the tunnel. Without it the tunnel comes up and the edge
+  serves 1033.
+* Reboot survival needs three independent things to be true, so check all three:
+  `docker.service` enabled at boot, the container carrying
+  `restart: unless-stopped`, and the tunnel unit enabled.
 
 **One dependency to know about.** The container does not depend on vLLM to start.
 If the model is unreachable after a reboot the app still comes up and the
@@ -166,7 +168,8 @@ Measured before anything was changed, by `tests/test_mobile_layout.py`:
 | OAuth approval page | no viewport meta at all | a phone assumed a 980px desktop page and shrank it to **0.33 scale**. This is the screen Claude opens when someone adds the connector |
 
 111 failing checks across five viewports. After: **131 checks, zero failures**,
-against the container and again against `pfg.realtimedata.ai` through the tunnel.
+against the container and again against the public hostname through the tunnel,
+because a tunnel can serve a stale build.
 
 ### What was changed, and why that rather than something else
 
@@ -242,12 +245,11 @@ half a job. So the panel does the two things that ARE ours to do:
 
 **On Enterprise it is one paste in total, not one per person.** An Owner adds the
 connector once under Admin settings, and it then appears in every colleague's
-connector list; they click Connect and never see an address. For PFG that is one
-action by IT covering seventy people, so the panel leads with the two audiences
-rather than handing everyone the same URL. Their own corpus says why this is the
-right framing: `Claude Code Enterprise (4 licences premium)` is IT only, while
-`IT + Marketing : Claude` and `Finance (Simon) : Claude + Power BI` are the web
-app, and Pareto initiative 3 names Claude Enterprise across twelve departments.
+connector list; they click Connect and never see an address. In a company of any
+size that is a single action by IT covering everyone, so the panel leads with the
+two audiences rather than handing every person the same URL. The pattern to
+expect is a small number of Claude Code seats in IT and a much larger number of
+web app users across the business, and they install differently.
 Claude Code is a footnote for four people, not the path.
 
 **The administrator's button: `Add for the organisation`.** It writes the address to the clipboard, opens
@@ -273,8 +275,8 @@ The two halves in detail:
 
 The Team and Enterprise path is called out separately, because it differs: an
 Owner adds the connector once under Admin settings and everyone else then clicks
-Connect. That is PFG's case, and it is one paste for the whole company rather
-than one per person.
+Connect. That is the usual case in a company with an Enterprise plan, and it is
+one paste for the whole company rather than one per person.
 
 ### The unattended path, for an agent or a deploy script
 
@@ -283,7 +285,7 @@ There is exactly one route a machine can run end to end, and it exists because
 instead of a browser sign in:
 
 ```bash
-claude mcp add --scope user --transport http pfg https://pfg.realtimedata.ai/mcp/ \
+claude mcp add --scope user --transport http alchemy https://<your-host>/mcp/ \
   --header "Authorization: Bearer at_..."
 ```
 
@@ -336,11 +338,10 @@ IdP identity and groups, so `actor_id` becomes a named person, which is the
 `cloisonnement`. Both are article 9 clauses currently met with a placeholder and
 a default.
 
-**PFG cannot use it yet.** EMA supports Okta at launch and PFG runs a Microsoft
-estate: `Okta` appears zero times in their corpus, while Azure Active Directory,
-Microsoft 365 and Purview appear throughout, and the DSI audit recommends
-*"Microsoft Purview + Azure AD"*. More providers are stated as coming. The work
-is a `jwt-bearer` grant on an OAuth server we already own.
+**Most companies cannot use it yet.** EMA supports Okta at launch, and a
+business running a Microsoft estate has no Okta to point it at. More providers
+are stated as coming. The work on this side is a `jwt-bearer` grant on an OAuth
+server we already own.
 
 The Claude row in the table below reports `connected` or `ready to connect` from
 that same live check rather than the registry's `planned`, which would be false
@@ -354,7 +355,7 @@ to tidy a screen.
 
 **Nothing is queryable until it has been classified and has passed the client's
 own policy.** The guarantee is structural, not procedural: a file is written to
-the `pfg-quarantine` bucket on arrival and is only moved to `pfg-governed` by the
+the `quarantine` bucket on arrival and is only moved to `governed` by the
 `promote` node, which is reachable only through `classify` then `enforce_policy`.
 
 ### Policy as data
@@ -588,7 +589,7 @@ metadata derived the origin from the request scheme; the bearer check on `/mcp`
 defaulted the scheme to `https`. Over plain HTTP the two disagreed, so a token
 obtained exactly as advertised was refused by the server that had just issued it
 (*"token audience does not match this resource"*), and the documented
-`http://localhost:8123/mcp/` endpoint could not authenticate at all. It was
+`http://localhost:8124/mcp/` endpoint could not authenticate at all. It was
 invisible through Cloudflare, because the tunnel always sets
 `x-forwarded-proto: https` and both sides then agreed. Audience binding was doing
 its job correctly; there were simply two definitions of the audience. There is
@@ -610,7 +611,7 @@ not tidiness here, it is the thing that makes policy as data work at all.
 | `app/mcp_server.py` | 12 MCP tools, six checks per call |
 | `app/media.py` | keyframes (scene detection) and whisper transcription |
 | `app/embed.py` | embeddings in DuckDB via the vss extension |
-| `app/integrations.py` | registry of every PFG system with its planned extraction node |
+| `app/integrations.py` | registry of the systems a business runs, each with its planned extraction node |
 | `app/extractors.py` | deterministic per format extraction |
 | `app/ledger.py` | SQLite, WAL, the system of record: chain, exclusions, object outbox, erasures |
 | `docs/connector-install.md` | why a one button install cannot be built against claude.ai today, and the sequenced steps that get there |
@@ -640,7 +641,7 @@ unreadable file all yield `confidential` + `contains_personal_data: true`.
 - Whisper runs CPU `base` by default because this host's 4090 is fully committed
   to vLLM. Set `WHISPER_DEVICE=cuda` in production and give it its own capacity.
 - No vision model on keyframes yet. Frames are extracted and stored in
-  `pfg-derived`, so captioning can be added without reprocessing sources.
+  `derived`, so captioning can be added without reprocessing sources.
 - Integrations are a registry, not connectors. Each row names the LangGraph node
   to build.
 - **MinIO** is used because it was specified. Its community edition entered

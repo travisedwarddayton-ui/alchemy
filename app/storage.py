@@ -1,9 +1,9 @@
 """MinIO object storage.
 
 Three buckets, and the split is the governance boundary:
-  pfg-quarantine  everything lands here, nothing may be queried from here
-  pfg-governed    promoted only after classification succeeds
-  pfg-derived     parquet extracts, read by DuckDB
+  quarantine  everything lands here, nothing may be queried from here
+  governed    promoted only after classification succeeds
+  derived     parquet extracts, read by DuckDB
 """
 from __future__ import annotations
 
