@@ -21,7 +21,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import (config, console_auth, db, embed, graph, integrations, lake, ledger,
+from . import (config, console_auth, db, embed, google_auth, graph, integrations,
+               lake, ledger,
                llm, ner, oauth,
                policy, rederive, semantic_graph, skill, storage, views,
                vocabulary)
@@ -42,6 +43,7 @@ async def lifespan(_app: FastAPI):
     os.makedirs(config.UPLOAD_TMP, exist_ok=True)
     storage.wait_ready()
     storage.ensure_buckets()
+    google_auth.register()   # identities are a table like any other
     db.connect()          # opens this tenant's engine and replays the lake into it
     # Finish or compensate any object intent that was interrupted by a restart.
     # Without this a crash between the ledger commit and the MinIO put leaves an
@@ -144,9 +146,21 @@ async def _tenant_context(request: Request, call_next):
     An unusable id fails the request rather than falling back, because a silent
     fallback would serve the default tenant's documents to whoever asked wrongly.
     """
-    name = (request.headers.get("x-alchemy-tenant")
-            or oauth.tenant_for_request(request)
-            or lake.DEFAULT_TENANT)
+    session = google_auth.session_for(request)
+    if session:
+        # A signed session is the only self describing answer: we minted it, so
+        # the tenant in it was derived by us from Google's own claims.
+        name = session.get("t") or lake.DEFAULT_TENANT
+    else:
+        # A header cannot be trusted once a real sign in exists, because an
+        # unauthenticated caller could name any tenant and read it. It stays
+        # available while there is no sign in configured, and behind an explicit
+        # switch after that, so a deployment turning it on does so on purpose.
+        header = request.headers.get("x-alchemy-tenant")
+        allow_header = (not google_auth.enabled()) or ALLOW_TENANT_HEADER
+        name = ((header if allow_header else None)
+                or oauth.tenant_for_request(request)
+                or lake.DEFAULT_TENANT)
     try:
         with lake.acting_for(name):
             return await call_next(request)
@@ -205,6 +219,10 @@ if os.path.isdir(_STATIC):
 POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ingest")
 
 
+ALLOW_TENANT_HEADER = os.getenv("ALLOW_TENANT_HEADER", "0").strip().lower() in (
+    "1", "true", "yes", "on")
+
+
 def _in_tenant(tenant: str, fn, *args, **kwargs):
     """Run a queued job inside the tenant that queued it."""
     with lake.acting_for(tenant):
@@ -213,14 +231,117 @@ _JOBS: dict[str, dict[str, Any]] = {}
 _JOBS_LOCK = threading.Lock()
 
 
+# --------------------------------------------------------------- google sign in
+@app.get("/auth/google/start")
+def google_start(request: Request):
+    """Send the browser to Google. The state is a nonce we also drop in a cookie,
+    so the callback can prove the round trip is the one we started."""
+    if not google_auth.enabled():
+        return JSONResponse(
+            {"error": "google sign in is not configured",
+             "detail": "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and "
+                       f"register {google_auth.redirect_uri()} as an authorised "
+                       "redirect URI on the OAuth client."}, status_code=503)
+    state = google_auth.new_state()
+    resp = RedirectResponse(google_auth.start_url(state), status_code=302)
+    resp.set_cookie(google_auth.STATE_COOKIE, state, max_age=600, httponly=True,
+                    samesite="lax", secure=request.url.scheme == "https")
+    return resp
+
+
+@app.get("/auth/google/callback")
+def google_callback(request: Request, code: str = "", state: str = "",
+                    error: str = ""):
+    """Google sends the browser back here. Everything that decides WHO and WHICH
+    TENANT happens in this one function, and it fails closed at every step."""
+    if error:
+        return JSONResponse({"error": "google refused", "detail": error},
+                            status_code=400)
+    if not google_auth.enabled():
+        return JSONResponse({"error": "google sign in is not configured"},
+                            status_code=503)
+    want = request.cookies.get(google_auth.STATE_COOKIE)
+    if not state or not want or state != want:
+        # Without this, a link could start a sign in on someone else's behalf.
+        ledger.append("auth.google.state_mismatch", outcome="refused")
+        return JSONResponse({"error": "state mismatch, start again"}, status_code=400)
+    if not code:
+        return JSONResponse({"error": "no code"}, status_code=400)
+
+    try:
+        tokens = google_auth.exchange(code)
+        claims = google_auth.read_id_token(tokens.get("id_token", ""))
+    except Exception as exc:                                   # noqa: BLE001
+        ledger.append("auth.google.failed", detail=str(exc)[:300], outcome="refused")
+        return JSONResponse({"error": "sign in failed", "detail": str(exc)[:200]},
+                            status_code=400)
+
+    tenant, display = google_auth.tenant_for(claims)
+    with lake.acting_for(tenant):
+        actor = ledger.Actor(kind="user", id=claims.get("email", ""),
+                             label=claims.get("name") or claims.get("email", ""),
+                             scope="Group")
+        with ledger.acting_as(actor):
+            google_auth.record(claims, tokens)
+            ledger.append("auth.google.signed_in", detail={
+                "email": claims.get("email"),
+                "hosted_domain": claims.get("hd"),
+                "tenant": tenant,
+                "tenant_rule": "hosted domain" if claims.get("hd") else "individual",
+                "scopes_granted": tokens.get("scope"),
+                "refresh_token": bool(tokens.get("refresh_token")),
+            })
+
+    resp = RedirectResponse("/", status_code=302)
+    resp.set_cookie(google_auth.SESSION_COOKIE,
+                    google_auth.issue(tenant, str(claims.get("sub")),
+                                      claims.get("email", ""), display),
+                    max_age=google_auth.SESSION_TTL, httponly=True,
+                    samesite="lax", secure=request.url.scheme == "https")
+    resp.delete_cookie(google_auth.STATE_COOKIE)
+    return resp
+
+
+@app.post("/auth/logout")
+@app.get("/auth/logout")
+def google_logout():
+    resp = RedirectResponse("/", status_code=302)
+    resp.delete_cookie(google_auth.SESSION_COOKIE)
+    return resp
+
+
+@app.get("/api/session")
+def session_info(request: Request):
+    """Who is signed in, which tenant that put them in, and why."""
+    s = google_auth.session_for(request)
+    return {
+        "google_configured": google_auth.enabled(),
+        "redirect_uri": google_auth.redirect_uri(),
+        "signed_in": bool(s),
+        "email": (s or {}).get("e"),
+        "display": (s or {}).get("d"),
+        "tenant": lake.tenant(),
+        "tenant_rule": ("hosted domain" if (s or {}).get("t", "").startswith("d-")
+                        else "individual" if s else "default"),
+        "scopes": google_auth.SCOPES,
+    }
+
+
 # ------------------------------------------------------------------------- pages
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
     # Starlette's current signature is (request, name, context). The legacy
     # (name, {"request": ...}) form makes Jinja use the context dict as the
     # template cache key, which fails with "unhashable type: 'dict'".
+    sess = google_auth.session_for(request)
     return templates.TemplateResponse(request, "index.html", {
         "brands": config.BRANDS,
+        "session": sess,
+        "google_configured": google_auth.enabled(),
+        "tenant": lake.tenant(),
+        "tenant_label": ("Workspace domain" if lake.tenant().startswith("d-")
+                         else "Personal" if lake.tenant().startswith("u-")
+                         else "Tenant"),
         "llm_ok": llm.available(),
         "model": config.LLM_MODEL,
         # Identity is configuration, so the masthead is too. With no organisation

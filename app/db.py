@@ -143,6 +143,7 @@ KEYS: dict[str, tuple[str, ...]] = {
     "policies": ("policy_id",),
     "policy_rules": ("rule_id",),
     "doc_access": ("doc_id",),
+    "google_identities": ("sub",),
 }
 
 

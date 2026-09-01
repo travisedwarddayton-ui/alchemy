@@ -80,6 +80,12 @@ def safe_tenant(name: str) -> str:
     t = (name or "").strip().lower()
     if not t or not set(t) <= _SAFE:
         raise ValueError(f"unusable tenant id: {name!r}")
+    # A leading underscore is reserved for anything this product ever needs to
+    # keep beside the tenants rather than inside one. Reserving it now costs
+    # nothing; discovering later that a tenant can name itself `_control` costs
+    # a lot.
+    if t.startswith("_"):
+        raise ValueError(f"reserved tenant id: {name!r}")
     return t
 
 
