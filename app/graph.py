@@ -357,6 +357,19 @@ def n_persist(state: IngestState) -> IngestState:
         db.insert_values("doc_entities",
                          [doc_id, etype, e["value"], e.get("mentions", 1)])
 
+    # A verified machine readable zone is arithmetic rather than a reading, so
+    # its expiry goes into the register already confirmed. See
+    # register.from_verified_mrz for why this one does not wait for a person.
+    try:
+        from . import register as _register
+        item = _register.from_verified_mrz(doc_id)
+        if item:
+            state["log"] = (state.get("log") or []) + [
+                f"MRZ verified, expiry {item['due_date']} added to the register"]
+    except Exception as exc:                             # noqa: BLE001
+        db.audit("register.from_mrz", "pipeline", doc_id,
+                 {"error": str(exc)[:200]}, outcome="failed")
+
     db.audit("document.classified", "pipeline", doc_id,
              {"sensitivity": cls.get("sensitivity"),
               "personal_data": cls.get("contains_personal_data"),

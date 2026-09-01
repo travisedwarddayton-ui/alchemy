@@ -255,6 +255,44 @@ def sweep(today: date | None = None) -> dict[str, Any]:
             "thresholds": THRESHOLDS, "count": len(fired)}
 
 
+def from_verified_mrz(doc_id: str) -> dict[str, Any] | None:
+    """A travel document's expiry, straight into the register, already confirmed.
+
+    Everything else that comes out of a document lands as `proposed`, because a
+    date found in prose is the model's reading and a person has to agree with it.
+    **A machine readable zone is not a reading, it is arithmetic**: the expiry
+    carries its own check digit and a composite digit covers it again, and
+    `mrz.py` refuses the read unless both agree. There is nothing for a person to
+    confirm that the checksum has not already settled, so this goes in `open` and
+    the feed will act on it.
+
+    A checksum that failed never reaches here: the extractor records
+    `mrz: checksum failed` and no expiry is written.
+    """
+    tech = {t["key"]: t["value"]
+            for t in db.q("SELECT key, value FROM doc_technical WHERE doc_id = ?",
+                          [doc_id])}
+    if tech.get("mrz") != "verified" or not tech.get("mrz_expiry"):
+        return None
+    doc = db.q("SELECT filename FROM documents WHERE doc_id = ?", [doc_id])
+    name = doc[0]["filename"] if doc else doc_id
+    existing = [i for i in items()
+                if i.get("source_doc_id") == doc_id
+                and i.get("due_date") == tech["mrz_expiry"]]
+    if existing:
+        return existing[0]
+    kind_label = (tech.get("mrz_document") or "travel document").strip()
+    return add(
+        kind="property_document" if False else "other",
+        title=f"{kind_label} expires ({name})",
+        due_date=tech["mrz_expiry"],
+        source="mrz", source_doc_id=doc_id,
+        evidence=f"Machine readable zone of {name}",
+        basis="Read from the machine readable zone and verified against its own "
+              "check digits, including the composite digit. Not a model reading.",
+        state="open")
+
+
 # ----------------------------------------------- candidates, from the documents
 def propose_from_documents(limit: int = 200) -> dict[str, Any]:
     """Turn dates already extracted from documents into CANDIDATES.

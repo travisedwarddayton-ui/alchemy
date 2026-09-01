@@ -65,7 +65,20 @@ def _pdf(path: str) -> tuple[str, dict[str, Any]]:
             parts.append(page.extract_text() or "")
         except Exception:                                # noqa: BLE001
             parts.append("")
-    return "\n\n".join(parts), meta
+    text = "\n\n".join(parts)
+    # A scan saved as a PDF has no text layer, and pypdf returns empty strings
+    # for every page of one. Those are exactly the documents a person photographs
+    # and forgets, so they get OCR'd rather than ingested blank.
+    if len(text.strip()) < 40:
+        from . import ocr as _ocr
+        r = _ocr.pdf_text(path)
+        meta["ocr"] = ("tesseract" if r.get("ok")
+                       else f"unavailable: {r.get('why','')}"[:200])
+        if r.get("text"):
+            meta["ocr_chars"] = len(r["text"])
+            meta["pages_ocred"] = r.get("pages_ocred")
+            text = r["text"]
+    return text, meta
 
 
 def _docx(path: str) -> tuple[str, dict[str, Any]]:
@@ -137,9 +150,26 @@ def _image(path: str) -> tuple[str, dict[str, Any]]:
                     meta[f"exif_{tag.lower()}"] = str(val)[:200]
         except Exception:                                # noqa: BLE001
             pass
-    # No vision model is wired in this PoC. Captioning is a pipeline extension:
-    # add a VLM node in graph.py and populate `text` here.
-    return "", meta
+    # OCR, on the CPU. This used to return an empty string, so a scan arrived as
+    # dimensions and an orientation flag and told nobody anything. See ocr.py for
+    # why it is not the GPU model doing this.
+    from . import mrz as _mrz, ocr as _ocr
+    r = _ocr.image_text(path)
+    meta["ocr"] = "tesseract" if r.get("ok") else f"unavailable: {r.get('why','')}"[:200]
+    text = r.get("text", "")
+    if text:
+        meta["ocr_chars"] = len(text)
+        # A machine readable zone is not prose, and reading it is not a guess:
+        # every field carries a check digit. Recorded here so the pipeline can
+        # act on a VERIFIED expiry rather than on a plausible one.
+        z = _mrz.from_text(text)
+        if z.get("ok"):
+            meta["mrz"] = "verified" if z.get("verified") else "checksum failed"
+            meta["mrz_document"] = f"{z.get('document_type','')} {z.get('issuer','')}".strip()
+            if z.get("expiry_date"):
+                meta["mrz_expiry"] = z["expiry_date"]
+                meta["mrz_expired"] = str(bool(z.get("expired")))
+    return text, meta
 
 
 def _av(path: str) -> tuple[str, dict[str, Any]]:

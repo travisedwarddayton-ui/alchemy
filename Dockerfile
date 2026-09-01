@@ -5,7 +5,14 @@ FROM python:3.12-slim-bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 
 # ffmpeg gives us ffprobe for video and audio technical metadata.
+# tesseract and poppler are the OCR lane: pixels to text on the CPU, so a
+# scanned cedula or a photographed passport arrives as something rather than as
+# dimensions and an orientation flag. Languages are eng, spa and cat because the
+# corpus this is aimed at is a Barcelona operation. See app/ocr.py for why this
+# is not the GPU model's job.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa tesseract-ocr-cat \
+        poppler-utils \
         ffmpeg curl ca-certificates supervisor \
     && rm -rf /var/lib/apt/lists/*
 
