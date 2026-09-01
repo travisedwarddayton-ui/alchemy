@@ -58,7 +58,13 @@ DUCKDB_PATH = os.getenv("DUCKDB_PATH", "/data/duckdb/alchemy.duckdb")
 # Points at the vLLM server on the host. In Docker use host.docker.internal,
 # which the entrypoint maps via --add-host=host.docker.internal:host-gateway.
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://host.docker.internal:8000/v1")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen3-30b")
+# The server answers to both `qwen3-30b` and `qwen3.8-27b`, and both resolve to
+# cyankiwi/Qwen3.8-27B-AWQ-INT4. The 30B name is an alias kept for the consumers
+# that hardcode it; this app is not one of them, so it uses the name of the model
+# that actually answers. The ledger records this string as evidence, and evidence
+# naming a model size that is not running is a small lie in the one place this
+# product claims not to tell them.
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen3.8-27b")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "not-needed")
 
 # Per task model selection. The two jobs have OPPOSITE cost and risk profiles:

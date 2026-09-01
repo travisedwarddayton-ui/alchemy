@@ -16,9 +16,9 @@ services:
     environment:
       LLM_BASE_URL: http://host.docker.internal:8000/v1
       ENABLE_EMBEDDINGS: "0"
-      LLM_MODEL: qwen3-30b
-      LLM_MODEL_POLICY: qwen3-30b
-      LLM_MODEL_CLASSIFY: qwen3-30b
+      LLM_MODEL: qwen3.8-27b
+      LLM_MODEL_POLICY: qwen3.8-27b
+      LLM_MODEL_CLASSIFY: qwen3.8-27b
       RAW_TEXT_GATE: personal
       # Sign in with Google. Unset means the button reports 503 and says what
       # is missing, rather than half working. The redirect URI below must be
