@@ -161,3 +161,73 @@ as several replicas behind a load balancer, that assumption breaks and Lance on
 object storage becomes the right answer. Today the constraint is the opposite:
 one Docker container, decided the same day. If that changes, this ADR is the
 first thing to reopen.
+
+## Second amendment: LanceDB only, and the answer is yes with three conditions
+
+Travis: *"What if we did only lancedb to keep it simple, it's multimodal and
+scales."*
+
+I measured the port before answering, and the measurement changed my position.
+LanceDB only is not merely viable, the migration forces a data model that is
+**more** correct for an audit product than the one there now.
+
+### What the port actually costs, counted
+
+| | Count | What happens to it |
+|---|---|---|
+| Reads, `db.q(...)` | **89** | Survive unchanged. DuckDB stays as the **query engine**, reading Lance through Arrow, zero copy. It stops being a store |
+| Inserts | **14** | Appends. Lance's best case |
+| **In place mutations**, `UPDATE` and `DELETE` | **19** | The whole problem, and the whole opportunity |
+| Storage modules | 1,257 lines | An adapter, not a rewrite |
+
+Every one of those nineteen mutations is a state transition:
+`documents.status`, `oauth_tokens.revoked`, `policies.status`, `oauth_codes.used`,
+`policy_rules.active`, `integrations.enabled`.
+
+**An audit product should never have been overwriting those in place.** "This
+policy was deactivated at 14:02 by this actor" is a truer record than
+`status='inactive'`, and it is the record a client will one day ask us to produce.
+So event sourcing is not a concession to the store, it is the correction the
+product's own thesis argues for, and Lance is simply the store that insists on it.
+
+### What is gained
+
+MinIO dies, because Lance is multimodal and holds the bytes beside the vectors.
+Mongo dies. FalkorDB dies. Redis dies. **Six processes become three**: chromium on
+demand, sede-engine, app. One store, one query engine, one dataset per tenant.
+
+And the reversal condition from the first amendment disappears with it. A file
+per tenant assumed one process owned the file; Lance on object storage does not,
+so the day this runs as several replicas it still works.
+
+### The three conditions, and none of them is optional
+
+1. **Append only, everywhere.** The nineteen mutations become events and current
+   state becomes a view, the latest event per key. Nothing is overwritten.
+2. **The chain entry and its evidence are ONE row.** The product's claim is that
+   a decision commits atomically with the evidence that records it, and Lance has
+   no cross table transaction to lean on. One row, one append, atomic. The head
+   read then needs an optimistic retry: two appenders computing from head N, one
+   wins, the other re-reads and recomputes.
+3. **A compaction policy with a number, from day one.** This is the measured
+   risk, not a theoretical one. The winin ledger grew its manifest quadratically
+   and cost 92 GB before an hourly compaction cron fixed it, and an audit chain
+   appends on **every** action, which is the same profile with a higher rate.
+   Decide the batch window, the compaction cadence and the version retention
+   before the first write, not after the first 90 GB.
+
+### The gate, and it already exists
+
+`tests/test_chain_concurrency.py` proves the chain cannot fork under six threads
+plus four separate processes. It was written for SQLite. **Re-run it against the
+Lance implementation, unchanged, and treat it as the acceptance gate for
+condition 2.** If the chain can fork under optimistic concurrency, this decision
+reverses and the ledger goes back to a SQLite file per tenant while everything
+else stays in Lance.
+
+### One thing to settle in the same breath
+
+Sede is TypeScript and Lance's Node bindings are younger than its Python ones. Do
+not write to a dataset from two languages. **sede-engine fetches, the Python app
+persists**, so every dataset has exactly one writer and the cross language path
+carries no storage semantics at all.
