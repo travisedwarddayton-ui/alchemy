@@ -49,7 +49,7 @@ ENABLED = os.getenv("CONSOLE_AUTH", "1").strip().lower() not in ("0", "off", "fa
 _SECRET = os.getenv("CONSOLE_SECRET", "").strip() or secrets.token_hex(32)
 SECRET_GENERATED = not os.getenv("CONSOLE_SECRET", "").strip()
 
-# CONSOLE_OPERATORS = "vanessa:<sha256>,elric:<sha256>"
+# CONSOLE_OPERATORS = "alice:<sha256>,bob:<sha256>"
 _RAW = os.getenv("CONSOLE_OPERATORS", "").strip()
 OPERATORS: dict[str, str] = {}
 for part in filter(None, (p.strip() for p in _RAW.split(","))):
