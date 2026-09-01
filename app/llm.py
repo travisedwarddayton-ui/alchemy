@@ -11,6 +11,7 @@ minimised output.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Any
@@ -74,6 +75,40 @@ def _coerce_json(text: str) -> dict[str, Any]:
     raise ValueError(f"model did not return JSON: {text[:400]}")
 
 
+# The structured output shape that last worked on this server. Learned rather
+# than configured: see the measurement in `json_call`. Starts at the one that
+# works on the model served here today, so a cold process does not pay for the
+# discovery on its first document.
+_GOOD_SHAPE: str = os.getenv("LLM_JSON_SHAPE", "json_schema")
+
+# THE SINGLE BIGGEST THING IN THIS FILE, and it is one parameter.
+#
+# The served model is a REASONING model. Left to think, it spends the whole token
+# budget inside a block that never closes, returns EMPTY content with
+# finish_reason=length, and the caller falls through to the next shape and pays
+# for it again. MEASURED 2026-09-01, same prompt, same document:
+#
+#     json_schema, thinking on     29.0s  1200 tokens  finish=length  0 chars
+#     json_schema, thinking off     2.3s    86 tokens  finish=stop    valid JSON
+#     json_object, thinking off     1.0s    31 tokens  finish=stop    valid JSON
+#
+# Twelve times faster, and correct instead of empty. It was worse than slow:
+# when every shape came back empty, `classify` fell through to its fail closed
+# default, so documents were being labelled by the fallback rather than by the
+# model, and nothing said so.
+#
+# Extraction wants an answer, not a deliberation. If a task ever genuinely needs
+# the reasoning, turn it on for that call rather than globally.
+THINKING = os.getenv("LLM_THINKING", "0").strip().lower() in ("1", "true", "yes", "on")
+NO_THINK = {} if THINKING else {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def _remember_shape(name: str) -> None:
+    global _GOOD_SHAPE
+    if name != _GOOD_SHAPE:
+        _GOOD_SHAPE = name
+
+
 def json_call(system: str, user: str, schema: dict[str, Any],
               max_tokens: int = 1200, model: str | None = None) -> dict[str, Any]:
     """Structured call. Uses vLLM guided decoding when available, falls back to
@@ -82,30 +117,55 @@ def json_call(system: str, user: str, schema: dict[str, Any],
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": user}]
 
-    # ORDER MATTERS, and this cost a real bug. `guided_json` in extra_body is
-    # SILENTLY IGNORED by current vLLM: it returns 200 with unconstrained output
-    # rather than erroring, so a try/except around it never falls through and you
-    # get plausible JSON with invented field names. The governance rules then
-    # match nothing, and a health record sails through as "allow".
-    # json_schema is the standard OpenAI shape and is genuinely enforced here.
-    attempts = [
-        {"response_format": {"type": "json_schema",
-                             "json_schema": {"name": "out", "schema": schema,
-                                             "strict": True}}},
-        {"extra_body": {"structured_outputs": {"json": schema}}},
-        {"response_format": {"type": "json_object"}},
-    ]
+    # WHICH STRUCTURED SHAPE WORKS IS A PROPERTY OF THE SERVER, NOT OF THE CODE,
+    # so this learns it instead of asserting it.
+    #
+    # It was a fixed order, strictest first, because `guided_json` in extra_body
+    # is SILENTLY IGNORED by some vLLM builds: they return 200 with
+    # unconstrained output rather than erroring, so a try/except never falls
+    # through and you get plausible JSON with invented field names. That reason
+    # still holds, which is why the required keys are still checked below.
+    #
+    # What changed is the server. MEASURED 2026-09-01 against qwen3-30b, same
+    # prompt, same document:
+    #
+    #     json_schema         25.2s  1200 tokens  finish=length  0 chars
+    #     structured_outputs  25.0s  1200 tokens  finish=length  0 chars
+    #     json_object          9.6s   452 tokens  finish=stop    valid JSON
+    #
+    # Both constrained shapes generate to the token ceiling and return NOTHING,
+    # so every call was paying fifty seconds for two dead attempts before the
+    # third one worked. Two model calls per document made that a hundred seconds
+    # of an ingest that took three and a half minutes.
+    #
+    # So: try the shape that worked last, remember the winner, and fall through
+    # to the others if it stops working. A server upgrade re-learns on the first
+    # document rather than being wrong until someone reads this comment.
+    shapes = {
+        "json_schema": {"response_format": {"type": "json_schema",
+                        "json_schema": {"name": "out", "schema": schema,
+                                        "strict": True}}},
+        "structured_outputs": {"extra_body": {"structured_outputs": {"json": schema},
+                                              **NO_THINK}},
+        "json_object": {"response_format": {"type": "json_object"}},
+    }
+    order = ([_GOOD_SHAPE] if _GOOD_SHAPE in shapes else []) + \
+            [k for k in shapes if k != _GOOD_SHAPE]
+
     last: Exception | None = None
-    for kwargs in attempts:
+    for name in order:
         try:
+            kw = dict(shapes[name])
+            kw["extra_body"] = {**kw.get("extra_body", {}), **NO_THINK}
             resp = client().chat.completions.create(
                 model=model, messages=messages, temperature=0.1,
-                max_tokens=max_tokens, **kwargs)
+                max_tokens=max_tokens, **kw)
             out = _coerce_json(resp.choices[0].message.content or "")
             # Verify the shape actually came back. A silently ignored constraint
             # produces valid JSON with the wrong keys, so check required keys.
             required = schema.get("required") or []
             if all(k in out for k in required):
+                _remember_shape(name)
                 return out
             last = ValueError(f"schema not honoured, got keys {sorted(out)[:8]}")
         except Exception as exc:                         # noqa: BLE001

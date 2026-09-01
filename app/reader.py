@@ -166,7 +166,11 @@ def ask(doc_id: str, question: str, selection: str = "",
     try:
         r = llm.client().chat.completions.create(
             model=config.LLM_MODEL, messages=msgs, temperature=0.2,
-            max_tokens=900)
+            max_tokens=900,
+            # Same reason as the extraction calls: the served model is a
+            # reasoning model, and a reader waiting thirty seconds for a
+            # deliberation they never see has left.
+            extra_body=llm.NO_THINK)
         answer = (r.choices[0].message.content or "").strip()
     except Exception as exc:                                 # noqa: BLE001
         ledger.append("reader.chat", doc_id,
