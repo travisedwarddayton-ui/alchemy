@@ -401,7 +401,14 @@ def erasures(limit: int = 200) -> list[dict[str, Any]]:
 
 # --------------------------------------------------------------------- reading
 def entries(limit: int = 50, action_prefix: str = "", doc_id: str = "",
-            actor_id: str = "", scope: str = "") -> list[dict[str, Any]]:
+            actor_id: str = "", scope: str = "", since: str = "") -> list[dict[str, Any]]:
+    """The 72 hour question: what was touched, by whom, in which partition, and
+    since when. Every filter exists because a breach notification has to be
+    answerable without reading prose.
+
+    `since` was dropped in the port to Lance and a caller found it before anyone
+    else did, as a 500 on the erasure check. Restored with the rest.
+    """
     rows = sorted(lake.rows(AUDIT), key=lambda r: r["seq"], reverse=True)
     out = []
     for r in rows:
@@ -412,6 +419,8 @@ def entries(limit: int = 50, action_prefix: str = "", doc_id: str = "",
         if actor_id and r["actor_id"] != actor_id:
             continue
         if scope and r["scope"] != scope:
+            continue
+        if since and (r["ts"] or "") < since:
             continue
         out.append(r)
         if len(out) >= limit:

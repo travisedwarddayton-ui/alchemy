@@ -24,7 +24,8 @@ from fastapi.templating import Jinja2Templates
 from . import (config, console_auth, db, embed, google_auth, graph, integrations,
                lake, ledger,
                llm, ner, oauth,
-               policy, rederive, register, semantic_graph, skill, storage, views,
+               policy, reader, rederive, register, semantic_graph, skill,
+               storage, views,
                vocabulary)
 from .mcp_server import mcp
 
@@ -49,6 +50,20 @@ async def lifespan(_app: FastAPI):
     # Without this a crash between the ledger commit and the MinIO put leaves an
     # intent nobody ever resolves.
     print("[ledger] reconcile:", ledger.reconcile(storage))
+    # A document caught mid pipeline by a restart stays `processing` for ever:
+    # the thread that owned it is gone and nothing resumes it. The outbox
+    # reconcile above handles the objects; this handles the row, and says so in
+    # the chain rather than leaving a status nobody can explain.
+    stuck = db.q("SELECT doc_id, filename FROM documents WHERE status = 'processing'")
+    for row in stuck:
+        db.update("documents", row["doc_id"],
+                  {"status": "failed",
+                   "error": "interrupted by a restart before it finished",
+                   "processed_at": db._utcnow()})
+        db.audit("document.interrupted", "system", row["doc_id"],
+                 {"filename": row["filename"]}, outcome="failed")
+    if stuck:
+        print(f"[pipeline] {len(stuck)} interrupted document(s) marked failed")
     policy.ensure_schema()
     views.ensure()
     views.refresh_access()
@@ -229,6 +244,65 @@ def _in_tenant(tenant: str, fn, *args, **kwargs):
         return fn(*args, **kwargs)
 _JOBS: dict[str, dict[str, Any]] = {}
 _JOBS_LOCK = threading.Lock()
+
+
+# --------------------------------------------------------------------- reader
+@app.get("/api/document/{doc_id}/read")
+def document_read(doc_id: str):
+    """Everything the reader needs, and nothing the policy withholds.
+
+    One call rather than three, because the three answers have to agree and the
+    cheapest way to guarantee that is to compute them together.
+    """
+    v = reader.readable(doc_id)
+    if not v["found"]:
+        raise HTTPException(404, "not found")
+    db.audit("document.read", ledger.CURRENT_ACTOR.get().id, doc_id,
+             {"withheld": bool(v["withheld"])})
+    return {
+        "meta": v["meta"], "listed": v["listed"], "allow_raw": v["allow_raw"],
+        "withheld": v["withheld"], "policy_action": v["policy_action"],
+        "policy_rule": v["policy_rule"],
+        "chunks": v["chunks"],
+        # Offered only when the same rule that released the text releases the
+        # file, so the two can never disagree.
+        "file_url": (f"/api/document/{doc_id}/file" if v["allow_raw"] else None),
+    }
+
+
+@app.get("/api/document/{doc_id}/file")
+def document_file(doc_id: str, download: int = 0):
+    """The original bytes, behind the same gate as the text."""
+    v = reader.readable(doc_id)
+    if not v["found"]:
+        raise HTTPException(404, "not found")
+    if not v["allow_raw"]:
+        db.audit("document.file.refused", ledger.CURRENT_ACTOR.get().id, doc_id,
+                 {"why": v["withheld"]}, outcome="refused")
+        raise HTTPException(403, v["withheld"] or "withheld")
+    m = v["meta"]
+    try:
+        data = storage.get_bytes(m["bucket"], m["object_key"])
+    except Exception as exc:                                   # noqa: BLE001
+        raise HTTPException(404, f"object missing: {exc}") from exc
+    db.audit("document.file", ledger.CURRENT_ACTOR.get().id, doc_id,
+             {"bytes": len(data)})
+    disp = "attachment" if download else "inline"
+    name = (m["filename"] or "document").replace('"', "")
+    return Response(content=data,
+                    media_type=m.get("content_type") or "application/octet-stream",
+                    headers={"Content-Disposition": f'{disp}; filename="{name}"',
+                             "Cache-Control": "private, max-age=60"})
+
+
+@app.post("/api/document/{doc_id}/chat")
+async def document_chat(doc_id: str, request: Request):
+    b = await request.json()
+    q = (b.get("message") or "").strip()
+    if not q:
+        return JSONResponse({"error": "empty question"}, status_code=400)
+    return reader.ask(doc_id, q, selection=b.get("selection", "") or "",
+                      history=b.get("history") or [])
 
 
 # ------------------------------------------------------------------- register

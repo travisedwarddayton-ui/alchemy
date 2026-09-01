@@ -40,6 +40,78 @@ body{display:flex;min-height:100vh}
 header{background:#fff;border-right:1px solid var(--line);width:236px;flex-shrink:0;
   display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
   overflow-y:auto;z-index:30}
+/* ── documents: gallery, and the split reader ───────────────────────────────
+   The gallery is the corpus as objects rather than rows: a person looking for
+   the lease recognises it by its face, not by its doc_id. The reader beside it
+   is the NYU reading mode shape, one document, one conversation, a divider you
+   can drag, and the passage you point at becomes the question. */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:16px}
+.gcard{background:#fff;border:1px solid #e6e8ec;border-radius:12px;overflow:hidden;
+  cursor:pointer;display:flex;flex-direction:column;transition:box-shadow .16s,transform .16s}
+.gcard:hover{box-shadow:0 8px 26px rgba(16,16,16,.10);transform:translateY(-2px)}
+.gcard .thumb{height:120px;display:grid;place-items:center;background:linear-gradient(160deg,#f7f8fb,#eef1f7);
+  font-size:34px;color:var(--brand);position:relative}
+.gcard .thumb .ext{position:absolute;bottom:8px;right:10px;font-size:10px;font-weight:800;
+  letter-spacing:.08em;color:#9aa0a6;text-transform:uppercase}
+.gcard .gb{padding:12px 13px 14px;display:flex;flex-direction:column;gap:7px;flex:1}
+.gcard .gt{font-size:13.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.gcard .gm{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+.gpill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f1f3f7;color:#5f6368}
+.gpill.s-personal,.gpill.s-special_category{background:#fdecec;color:#a4262c}
+.gpill.s-confidential{background:#fef3e2;color:#8a5300}
+.gpill.s-internal{background:#eef4fd;color:#2a4fa8}
+.gpill.s-public{background:#e9f7ee;color:#137333}
+.gpill.locked{background:#f1f3f7;color:#5f6368}
+
+.reader{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:420px}
+.rhead{display:flex;align-items:center;gap:12px;padding-bottom:12px;flex-wrap:wrap}
+.rhead .rt{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.rhead .sp{flex:1}
+.rsplit{flex:1;display:flex;min-height:0;--left-w:38%}
+.rdoc{flex:1;min-width:300px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;
+  overflow:auto;padding:26px 30px}
+.rdoc iframe{width:100%;height:100%;border:0;display:block}
+.rdoc.frame{padding:0;overflow:hidden}
+.rgut{flex:0 0 10px;cursor:col-resize;display:grid;place-items:center}
+.rgut i{width:3px;height:44px;border-radius:2px;background:#dfe2e8;display:block}
+.rgut:hover i{background:var(--brand)}
+.rchat{width:var(--left-w);min-width:280px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;
+  display:flex;flex-direction:column;overflow:hidden}
+.docsheet{user-select:text;font-size:14px;line-height:1.72;color:#1f2328;max-width:70ch}
+.docsheet p{margin:0 0 15px;white-space:pre-wrap}
+.docsheet .pmark{font-size:10px;color:#c4c8d0;user-select:none;margin-right:8px}
+.rmsgs{flex:1;overflow:auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:12px}
+.rmsg{max-width:92%;font-size:13.5px;line-height:1.6}
+.rmsg.you{align-self:flex-end;background:var(--brand);color:#fff;padding:9px 13px;border-radius:14px 14px 3px 14px}
+.rmsg.bot{align-self:flex-start;background:#f5f6f9;padding:11px 14px;border-radius:14px 14px 14px 3px;white-space:pre-wrap}
+.rmsg .cite{display:inline-block;font-size:10.5px;font-weight:700;color:var(--brand);
+  background:var(--brand-soft);border-radius:4px;padding:0 5px;margin:0 2px}
+.rask{border-top:1px solid #eceef2;padding:11px;display:flex;gap:8px;align-items:flex-end}
+.rask textarea{flex:1;resize:none;border:1px solid #dfe2e8;border-radius:9px;padding:10px 12px;
+  font-family:inherit;font-size:13.5px;max-height:120px;outline:0}
+.rask textarea:focus{border-color:var(--brand)}
+.rsel{padding:9px 12px;background:#fffbe9;border-bottom:1px solid #f2e7bf;font-size:12px;color:#6b5b16;
+  display:flex;gap:8px;align-items:flex-start}
+.rsel b{flex:0 0 auto}
+.rsel .x{margin-left:auto;cursor:pointer;color:#9aa0a6;font-weight:700}
+.rwithheld{background:#fdf6f3;border:1px solid #f0d9cf;border-radius:10px;padding:16px 18px;
+  font-size:13px;color:#8a3b1a;line-height:1.6}
+.selmenu{position:fixed;z-index:9999;background:#fff;border:1px solid #e2e2e2;border-radius:10px;
+  box-shadow:0 12px 34px rgba(0,0,0,.17);padding:5px;min-width:200px;display:flex;flex-direction:column}
+.selmenu[hidden]{display:none}
+.selmenu button{display:flex;align-items:center;gap:10px;background:none;border:0;font-family:inherit;
+  font-size:13px;color:#1b1b1b;text-align:left;padding:8px 11px;border-radius:7px;cursor:pointer}
+.selmenu button:hover{background:var(--brand-soft);color:var(--brand)}
+.selmenu .cap{font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:#9aa0a6;padding:4px 11px 2px}
+@media (max-width:900px){
+  /* Stacked, the document leads: on a phone you are reading first and asking
+     second, so the pane you came for is not below the fold. */
+  .rsplit{flex-direction:column;--left-w:auto}
+  .rdoc{width:auto;height:46vh;order:-1}
+  .rchat{width:auto}
+  .rgut{display:none}
+  .reader{height:auto}
+}
 .who{margin-left:auto;display:flex;align-items:center;gap:12px;padding-right:14px}
 .who .whoami{display:flex;flex-direction:column;line-height:1.25;text-align:right}
 .who .whoami b{font-size:13px;color:var(--ink,#111)}
@@ -888,9 +960,57 @@ th.pvcol{color:var(--accent)}
   <p class="lede">Only documents with status <b>ready</b> are reachable by Claude through MCP.
      Use <b>Access</b> to withhold a single file by hand. Excluding overrides the policy
      engine; including only clears the exclusion, it never overrides a policy decision.</p>
-  <div class="card"><h3>Overview</h3><div id="stats" class="stat"></div></div>
-  <div class="card">
-    <h3>Documents</h3>
+  <div class="card" id="docoverview"><h3>Overview</h3><div id="stats" class="stat"></div></div>
+
+  <!-- The corpus as objects. A person looking for the lease recognises it by
+       its face; the table below is still there for the operator who wants to
+       compare thirty rows at once. -->
+  <div class="card" id="docgallery">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
+      <h3 style="margin:0">Documents</h3>
+      <div class="row" style="gap:8px">
+        <button class="btn ghost btn-sm" id="galview">Gallery</button>
+        <button class="btn ghost btn-sm" id="tblview">Table</button>
+      </div>
+    </div>
+    <div class="gallery" id="gal"></div>
+  </div>
+
+  <!-- Read it, and ask it questions, without leaving the governance: the sheet
+       is the governed text, so a passage the policy withholds cannot appear
+       here and cannot be quoted back by the model either. -->
+  <div class="card" id="readerwrap" style="display:none">
+    <div class="reader">
+      <div class="rhead">
+        <button class="btn ghost btn-sm" onclick="closeReader()">&#8592; All documents</button>
+        <span class="rt" id="rtitle"></span>
+        <span id="rpills"></span>
+        <span class="sp"></span>
+        <button class="btn ghost btn-sm" id="rtoggle" style="display:none"></button>
+        <a class="btn ghost btn-sm" id="rdl" style="display:none" target="_blank" rel="noopener">Download</a>
+      </div>
+      <!-- Chat on the left, the document on the right. Travis, 2026-09-01. The
+           conversation is the thing you drive; the document is the thing you
+           consult, and it gets the larger half. -->
+      <div class="rsplit" id="rsplit">
+        <div class="rchat">
+          <div class="rsel" id="rsel" style="display:none">
+            <b>Selected</b><span id="rseltext"></span><span class="x" onclick="clearSel()">&#10005;</span>
+          </div>
+          <div class="rmsgs" id="rmsgs"></div>
+          <div class="rask">
+            <textarea id="rq" rows="1" placeholder="Ask this document a question"></textarea>
+            <button class="btn" id="rsend">Ask</button>
+          </div>
+        </div>
+        <div class="rgut" id="rgut" title="Drag to resize"><i></i></div>
+        <div class="rdoc" id="rdoc"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="docstable" style="display:none">
+    <h3>All documents</h3>
     <table class="tbl"><thead><tr>
       <th>File</th><th>Type</th><th>{{ partition_label }}</th><th>Status</th><th>Access</th>
       <th>Sensitivity</th><th>Category</th><th>PII</th><th class="right">Size</th>
@@ -1701,6 +1821,9 @@ async function setExcluded(id, excluded){
    the breakpoint. */
 async function loadDocs(){
   const d = await api('/api/documents');
+  const gal = $('#gal');
+  if(gal) gal.innerHTML = (d.documents||[]).map(galCard).join('')
+    || '<p class="muted">Nothing uploaded yet.</p>';
   $('#docs').innerHTML = (d.documents||[]).map(r => `
     <tr style="cursor:pointer${r.excluded?';opacity:.55':''}" onclick="showDoc('${r.doc_id}')">
       <td data-k="file"><b>${esc(r.filename)}</b></td>
@@ -1714,6 +1837,221 @@ async function loadDocs(){
       <td data-k="size" class="right">${bytes(r.size_bytes)}</td>
     </tr>`).join('') || '<tr><td colspan="9" class="muted">Nothing uploaded yet.</td></tr>';
 }
+/* ── the gallery ───────────────────────────────────────────────────────────
+   Rendered from the same call the table uses, so the two can never disagree
+   about what is in the corpus. A withheld document still appears: hiding it
+   would be the console lying about what it holds. */
+const ICON = {document:'\u{1F4C4}', spreadsheet:'\u{1F4CA}', presentation:'\u{1F4D1}',
+              image:'\u{1F5BC}', video:'\u{1F3AC}', audio:'\u{1F3A7}', text:'\u{1F4C3}'};
+
+function galCard(r){
+  const icon = ICON[r.modality] || '\u{1F4C4}';
+  const sens = r.sensitivity ? `<span class="gpill s-${esc(r.sensitivity)}">${esc(r.sensitivity)}</span>` : '';
+  const cat  = r.business_category ? `<span class="gpill">${esc(r.business_category)}</span>` : '';
+  const lock = (r.excluded || r.status !== 'ready')
+    ? `<span class="gpill locked">${r.excluded ? 'withheld' : esc(r.status)}</span>` : '';
+  return `<article class="gcard" onclick="openReader('${r.doc_id}')" title="${esc(r.filename)}">
+    <div class="thumb">${icon}<span class="ext">${esc(r.extension || r.modality || '')}</span></div>
+    <div class="gb">
+      <div class="gt">${esc(r.filename)}</div>
+      <div class="gm">${sens}${cat}${lock}</div>
+    </div>
+  </article>`;
+}
+
+/* ── the reader ────────────────────────────────────────────────────────────
+   One document, one conversation. The sheet is the GOVERNED text: a document
+   whose raw text a policy withholds opens as its classification and says so,
+   rather than opening as itself. The file is offered only when the same rule
+   releases it, so the two can never disagree. */
+let RDOC = null, RCONV = [], RSEL = '', RBUSY = false, RMODE = 'text';
+
+async function openReader(id){
+  const d = await api('/api/document/'+id+'/read');
+  RDOC = d; RCONV = []; RSEL = ''; RMODE = 'text';
+  $('#docgallery').style.display='none'; $('#docstable').style.display='none';
+  $('#docoverview').style.display='none'; $('#docdetail').style.display='none';
+  $('#readerwrap').style.display='block';
+  $('#rtitle').textContent = d.meta.filename;
+  $('#rpills').innerHTML =
+    (d.meta.sensitivity ? `<span class="gpill s-${esc(d.meta.sensitivity)}">${esc(d.meta.sensitivity)}</span>` : '')
+    + (d.policy_action && d.policy_action !== 'allow'
+        ? `<span class="gpill locked">${esc(d.policy_action)}</span>` : '');
+  const dl = $('#rdl');
+  if(d.file_url){ dl.style.display=''; dl.href = d.file_url + '?download=1'; }
+  else dl.style.display='none';
+  const tg = $('#rtoggle');
+  if(d.file_url && d.chunks.length){ tg.style.display=''; tg.textContent='Original';
+    tg.onclick = () => { RMODE = (RMODE==='text' ? 'file' : 'text');
+      tg.textContent = (RMODE==='text' ? 'Original' : 'Text');
+      paintDoc(); }; }
+  else tg.style.display='none';
+  paintDoc();
+  $('#rmsgs').innerHTML = '';
+  addR('bot', d.withheld
+    ? d.withheld + ' You can still ask about what is known: its classification, its summary and its entities.'
+    : 'Ask anything about this document. Select a passage and right click it to ask about that passage in particular.');
+  clearSel();
+  $('#rq').focus();
+}
+
+function paintDoc(){
+  const d = RDOC, host = $('#rdoc');
+  host.classList.toggle('frame', RMODE === 'file');
+  if(RMODE === 'file' && d.file_url){
+    const img = (d.meta.content_type||'').startsWith('image/');
+    host.innerHTML = img
+      ? `<img src="${d.file_url}" alt="${esc(d.meta.filename)}" style="max-width:100%;display:block;margin:auto">`
+      : `<iframe src="${d.file_url}#view=FitH" title="${esc(d.meta.filename)}"></iframe>`;
+    return;
+  }
+  if(!d.chunks.length){
+    host.innerHTML = `<div class="rwithheld"><b>Not shown here.</b><br>${esc(d.withheld||'')}</div>`
+      + (d.meta.summary ? `<p class="muted" style="margin-top:16px;font-size:13px"><b>Summary</b><br>${esc(d.meta.summary)}</p>` : '');
+    return;
+  }
+  host.innerHTML = '<div class="docsheet" id="dsheet">'
+    + d.chunks.map(c => (c.text||'').split(/\n\s*\n/).filter(Boolean).map((para,i) =>
+        `<p>${i===0?`<span class="pmark">${c.seq+1}</span>`:''}${esc(para)}</p>`).join(''))
+      .join('')
+    + '</div>';
+}
+
+function addR(who, text){
+  const el = document.createElement('div');
+  el.className = 'rmsg ' + (who==='you'?'you':'bot');
+  el.textContent = text;
+  $('#rmsgs').appendChild(el); $('#rmsgs').scrollTop = 1e9;
+  return el;
+}
+function clearSel(){ RSEL=''; $('#rsel').style.display='none'; }
+function setSel(t){
+  RSEL = t; $('#rseltext').textContent = t.length>140 ? t.slice(0,140)+'…' : t;
+  $('#rsel').style.display='flex';
+}
+function closeReader(){
+  $('#readerwrap').style.display='none';
+  $('#docgallery').style.display=''; $('#docoverview').style.display='';
+  RDOC=null;
+}
+
+async function rask(preset){
+  const qEl = $('#rq');
+  const q = (preset || qEl.value).trim();
+  if(!q || RBUSY || !RDOC) return;
+  RBUSY = true; $('#rsend').disabled = true; if(!preset) qEl.value='';
+  addR('you', q + (RSEL ? ' \u2014 about the selected passage' : ''));
+  const wait = addR('bot', 'Reading the document\u2026');
+  try{
+    const r = await fetch('/api/document/'+RDOC.meta.doc_id+'/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message:q, selection:RSEL, history:RCONV.slice(-6)})});
+    const d = await r.json();
+    if(d.answer){
+      wait.innerHTML = esc(d.answer).replace(/\[(\d+)\]/g, '<span class="cite">$1</span>');
+      RCONV.push({role:'user',content:q}, {role:'assistant',content:d.answer});
+    } else {
+      wait.textContent = d.detail || d.error || 'No answer.';
+    }
+  }catch(e){ wait.textContent = 'The request failed.'; }
+  RBUSY = false; $('#rsend').disabled = false; qEl.focus();
+}
+
+/* selection \u2192 right click \u2192 ask about this passage. The menu only appears
+   over the governed sheet, because a selection anywhere else is not a passage
+   of this document. */
+(function(){
+  const menu = document.createElement('div');
+  menu.className = 'selmenu'; menu.hidden = true;
+  menu.innerHTML = '<div class="cap">Selected passage</div>'
+    + '<button data-k="explain">Explain this</button>'
+    + '<button data-k="define">Define the terms</button>'
+    + '<button data-k="why">Why does this matter</button>'
+    + '<button data-k="dates">Any date in this that costs money</button>'
+    + '<button data-k="ask">Ask about this\u2026</button>';
+  document.body.appendChild(menu);
+  const PROMPT = {
+    explain: 'Explain this passage in plain language.',
+    define: 'Define the terms used in this passage.',
+    why: 'Why does this passage matter, and what does it commit anyone to?',
+    dates: 'Is there a date in this passage that costs money when it passes? '
+         + 'If so, say which and what it is.',
+  };
+  const selText = () => { const s = window.getSelection(); return s ? s.toString().trim() : ''; };
+  const inSheet = () => { const s = window.getSelection();
+    if(!s || !s.rangeCount) return false;
+    let n = s.getRangeAt(0).commonAncestorContainer;
+    n = n.nodeType === 3 ? n.parentElement : n;
+    return !!(n && n.closest && n.closest('.docsheet')); };
+  const hide = () => { menu.hidden = true; };
+  document.addEventListener('contextmenu', e => {
+    const t = selText();
+    if(!t || !inSheet()){ hide(); return; }
+    e.preventDefault(); setSel(t); menu.hidden = false;
+    menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top  = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + 'px';
+  });
+  document.addEventListener('click', e => { if(!menu.contains(e.target)) hide(); });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    hide();
+    if(b.dataset.k === 'ask'){ $('#rq').focus(); return; }
+    rask(PROMPT[b.dataset.k]);
+  });
+})();
+
+/* drag the divider. Persisted, because someone who wants a wide document wants
+   it wide every time. */
+(function(){
+  const KEY = 'alchemy-reader-split';
+  const split = () => $('#rsplit');
+  try{ const w = localStorage.getItem(KEY); if(w && split()) split().style.setProperty('--left-w', w); }catch(e){}
+  document.addEventListener('mousedown', e => {
+    if(!e.target.closest('#rgut')) return;
+    e.preventDefault();
+    const move = ev => {
+      const s = split(); if(!s) return;
+      const r = s.getBoundingClientRect();
+      const px = Math.max(280, Math.min(ev.clientX - r.left, r.width - 320));
+      s.style.setProperty('--left-w', px + 'px');
+    };
+    const up = () => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      try{ localStorage.setItem(KEY, split().style.getPropertyValue('--left-w')); }catch(e){}
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
+})();
+
+(function(){
+  const g = $('#galview'), t = $('#tblview');
+  if(!g || !t) return;
+  const show = (which) => {
+    $('#docgallery').style.display = which === 'gal' ? '' : 'none';
+    $('#docstable').style.display  = which === 'tbl' ? '' : 'none';
+    try{ localStorage.setItem('alchemy-docview', which); }catch(e){}
+  };
+  g.onclick = () => show('gal');
+  t.onclick = () => show('tbl');
+  let saved = 'gal';
+  try{ saved = localStorage.getItem('alchemy-docview') || 'gal'; }catch(e){}
+  if(saved === 'tbl') show('tbl');
+})();
+
+(function(){
+  const q = $('#rq'), send = $('#rsend');
+  if(!q || !send) return;
+  send.onclick = () => rask();
+  q.addEventListener('keydown', e => {
+    if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); rask(); }
+  });
+  q.addEventListener('input', () => {
+    q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 120) + 'px';
+  });
+})();
+
 async function showDoc(id){
   const r = await api('/api/document/'+id);
   const p = r.policy || {}, x = r.exclusion;
