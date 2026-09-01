@@ -80,28 +80,43 @@ The last row is the promise in the first line of this section, and it is the one
 row that says not yet. Say it that way to a prospect: every date you have is in
 one place and findable for the first time, and the watch is what we are building.
 
-### Where this sits next to Sede
+### Alchemy is the production version of Sede
 
-`sede` already reads the Spanish administration itself: FNMT and DNIe certificate
-login, and ingest from AEAT, DEHú, Seguridad Social, DGT, Extranjería and the
-Ajuntament, with fourteen AEAT modelos modelled per persona in
-`src/agents/aeat/calendario/catalog.ts`. It is aimed at **personas**, an
-individual and their own obligations, and it is deployed.
+Travis, 2026-09-01: *"Sede graphs become a module for the Alchemy to use. We have
+a 'connect with Cl@ve' and then data comes in. We need to keep the Holded
+connector as well. Alchemy is the production version of Sede."*
 
-Two facts decide how these fit together, and neither is a matter of taste:
+`sede` already reads the Spanish administration and materialises it: certificate
+login, ingest from AEAT, DEHú, Seguridad Social, DGT, Extranjería and the
+Ajuntament, a Holded connector with agentic login, and an ontology build graph
+whose projectors turn all of it into `:Obligation`, `:Notification` and `:Filing`
+nodes grounded in a 39,733 node tax corpus. Its calendario models fourteen
+modelos with a real recurrence engine.
 
-1. **Sede's certificate is session only, by design.** The PKCS#12 lives in
-   process memory while the user is signed in and is dropped on logout, so there
-   is no cron, no unattended AEAT or DEHú refresh, and nothing survives a
-   container recreate. A promise to watch dates unattended cannot be built on
-   that without redesigning it.
-2. **Alchemy needs no certificate.** It watches a record the company gives it:
-   documents, and the connectors in `app/integrations.py`. That is precisely the
-   part that can run unattended.
+The split, and it follows from one fact rather than a preference:
 
-So the honest division is that Sede reads the state, Alchemy holds the record and
-keeps the clock. Whether they stay two products or become one is an open decision
-and it is recorded in `docs/STATE_20260901_ALCHEMY.md`, not settled here.
+    Sede    owns the authenticated session, the portals and the projectors.
+            It READS the state and materialises it as a graph.
+    Alchemy owns the record, the register, the thresholds, the alerts and the
+            governed answer. It KEEPS the clock.
+
+The fact: **Sede's certificate is session only by design**, held in memory while
+the user is signed in and dropped at logout, so nothing in it can run unattended.
+A product whose promise is that you will not miss a date cannot keep its clock
+in there. Alchemy needs no credential to watch a record it already holds.
+
+The connectors are registered in `app/integrations.py` with mode `service` and
+node `sede:agents/...`, which is the honest description: the extractor exists, in
+another service, and the work here is to consume it rather than to write it
+again in a second language.
+
+**Two things in that brief are not true yet, and are written down as such.**
+There is no "connect with Cl@ve": what exists is certificate login, and Cl@ve
+appears in Sede only as the redirect it detects when a certificate is rejected.
+And Cl@ve identifies natural persons, so whether it can be the front door for a
+*company* at all is a question to answer against the regulators' documentation
+before anything is built. The full design, the three rejected alternatives, and
+the ordered work list are in `docs/ARCHITECTURE_SEDE_MODULE.md`.
 
 ## Run it
 

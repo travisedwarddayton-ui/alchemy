@@ -18,8 +18,15 @@ Statuses:
 commercially, because effort varies by an order of magnitude between them:
   direct      a database we can attach to
   api         a REST or GraphQL API with an extractor to write
+  service     an extractor that ALREADY EXISTS in another service in this
+              estate. The work is to consume it, not to write it, which is a
+              different order of effort again
   on_premise  behind a firewall, no inbound path, needs an export drop
   upload      no programmatic route, the file arrives through the UI
+
+A row may carry a ninth element, an explicit status, because the derived status
+can never reach `available`, and a connector another service in this estate
+already runs today would otherwise be advertised as work not yet started.
 """
 from __future__ import annotations
 
@@ -118,6 +125,39 @@ SEED: list[tuple[str, ...]] = [
     ("chatgpt_usage", "ChatGPT", "OpenAI", "AI", "api", "Admin API",
      "extract_chatgpt_usage", "Personal accounts on a public assistant are the usual first finding."),
 
+    # ─── Spain. The dates a gestor's engagement does not cover ──────────────
+    # Every row here is read by `sede`, which owns the authenticated session and
+    # the projectors that turn each source into graph nodes. Alchemy consumes
+    # that graph rather than rewriting these extractors in Python. The boundary,
+    # and why it falls there, is in docs/ARCHITECTURE_SEDE_MODULE.md.
+    ("holded", "Holded", "Holded", "Finance", "service", "Agentic login, or an API key",
+     "sede:agents/holded",
+     "Spanish accounting: invoices, expenses, VAT, chart of accounts and contacts. Sede signs "
+     "the user in and collects the key from Developers, or takes a pasted one.", "available"),
+    ("aeat", "AEAT", "Agencia Tributaria", "Spain", "service", "Certificate, session only",
+     "sede:agents/aeat",
+     "Census, filing history, the notification mailbox, and a calendario of fourteen modelos "
+     "with a real recurrence engine. Its obligations become graph nodes grounded in the tax "
+     "corpus.", "available"),
+    ("dehu", "DEHu", "Punto de Acceso General", "Spain", "service", "Certificate, session only",
+     "sede:agents/dehu",
+     "Electronic notifications. A notice is legally served when it is deposited, read or not, "
+     "which makes this the highest value clock in the estate.", "available"),
+    ("segsocial", "Seguridad Social", "TGSS", "Spain", "service", "Certificate, session only",
+     "sede:agents/segsocial", "Contribution base, cuota, and the clocks attached to them.",
+     "available"),
+    ("extranjeria", "Extranjeria", "Ministerio del Interior", "Spain", "service",
+     "Certificate, session only", "sede:agents/extranjeria",
+     "Residence and permit status. For a foreign run company this is a date the gestor is "
+     "almost never engaged for.", "available"),
+    ("dgt", "DGT", "Direccion General de Trafico", "Spain", "service",
+     "Certificate, session only", "sede:agents/dgt",
+     "Vehicle and driving record. Company vehicles carry dates too.", "available"),
+    ("ajuntament", "Ajuntament", "Local authority", "Spain", "service",
+     "Certificate, session only", "sede:agents/ajuntament",
+     "Municipal register and local filings. Local authority, so the portal differs by "
+     "municipality.", "available"),
+
     # Manual. Every estate has at least one of these, and it is usually the one
     # holding the data the business actually runs on.
     ("line_of_business", "Line of business application", "In house", "Internal app", "upload", "n/a",
@@ -129,10 +169,10 @@ def ensure_schema() -> None:
     db.execute(SCHEMA_SQL.strip())
     have = {r["integration_id"] for r in db.q("SELECT integration_id FROM integrations")}
     for row in SEED:
-        iid, name, vendor, cat, mode, auth, node, notes = row
+        iid, name, vendor, cat, mode, auth, node, notes = row[:8]
         if iid in have:
             continue
-        status = "manual" if mode == "upload" else "planned"
+        status = row[8] if len(row) > 8 else ("manual" if mode == "upload" else "planned")
         db.execute("INSERT INTO integrations VALUES (?,?,?,?,?,?,?,?,?,?)",
                    [iid, name, vendor, cat, status, mode, auth, node, notes, False])
 

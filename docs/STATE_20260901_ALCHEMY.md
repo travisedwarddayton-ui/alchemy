@@ -64,10 +64,18 @@ Sede is also scoped to **personas**, an individual and their obligations, with a
 hard rule that it must scale to about a thousand of them and that Travis's own
 situation is never the spec. This positioning is about **companies**.
 
-So the working division is: Sede reads the state, Alchemy holds the record and
-keeps the clock. **This is not settled.** Before the dates lane is built, decide
-whether it belongs here, in Sede, or in one product with two faces. Building it
-twice is the expensive mistake available right now.
+**SETTLED the same day.** Travis: "Sede graphs become a module for the Alchemy
+to use. Alchemy is the production version of Sede." Sede reads the state and
+materialises the graph; Alchemy holds the record and keeps the clock; the Holded
+connector stays in Sede and is consumed, not rewritten. The boundary, the three
+rejected alternatives, the store mapping and the ordered work list are in
+`docs/ARCHITECTURE_SEDE_MODULE.md`.
+
+⚠️ Two corrections recorded there rather than carried forward silently: there is
+**no Cl@ve login today**, only certificates, and Cl@ve identifies natural persons
+so it may not be a legal entity's front door at all. And Sede's calendario is
+**autónomo shaped**, so the first build is a company obligation catalog, not the
+button and not the graph reader.
 
 ## What was deliberately left behind
 
