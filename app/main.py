@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from . import (config, console_auth, db, embed, google_auth, graph, integrations,
                lake, ledger,
                llm, ner, oauth,
-               policy, rederive, semantic_graph, skill, storage, views,
+               policy, rederive, register, semantic_graph, skill, storage, views,
                vocabulary)
 from .mcp_server import mcp
 
@@ -229,6 +229,59 @@ def _in_tenant(tenant: str, fn, *args, **kwargs):
         return fn(*args, **kwargs)
 _JOBS: dict[str, dict[str, Any]] = {}
 _JOBS_LOCK = threading.Lock()
+
+
+# ------------------------------------------------------------------- register
+@app.get("/api/register")
+def register_list(state: str = "", kind: str = ""):
+    return {"items": register.items(state=state, kind=kind),
+            "kinds": register.KINDS, "thresholds": register.THRESHOLDS}
+
+
+@app.get("/api/register/due")
+def register_due(within: int = 90):
+    """The feed. What is coming, soonest first, overdue included."""
+    return {"due": register.due(within_days=within),
+            "thresholds": register.THRESHOLDS}
+
+
+@app.post("/api/register")
+async def register_add(request: Request):
+    b = await request.json()
+    try:
+        return register.add(
+            kind=b.get("kind", "other"), title=b.get("title", ""),
+            due_date=b.get("due_date", ""), owner=b.get("owner", ""),
+            source=b.get("source", "manual"), note=b.get("note", ""),
+            basis=b.get("basis", ""), state=b.get("state", "open"))
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.post("/api/register/{item_id}/state")
+async def register_state(item_id: str, request: Request):
+    b = await request.json()
+    try:
+        out = register.set_state(item_id, b.get("state", ""), b.get("why", ""))
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if out is None:
+        return JSONResponse({"error": "no such item"}, status_code=404)
+    return out
+
+
+@app.post("/api/register/propose")
+def register_propose():
+    """Read the dates already extracted from documents and offer them as
+    candidates. Nothing here alerts until a person confirms it."""
+    return register.propose_from_documents()
+
+
+@app.post("/api/register/sweep")
+def register_sweep():
+    """Fire every threshold crossed since the last sweep. Idempotent: the
+    thresholds already sent are on the row, so this is safe to run on a timer."""
+    return register.sweep()
 
 
 # --------------------------------------------------------------- google sign in

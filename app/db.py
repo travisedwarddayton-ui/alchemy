@@ -144,6 +144,7 @@ KEYS: dict[str, tuple[str, ...]] = {
     "policy_rules": ("rule_id",),
     "doc_access": ("doc_id",),
     "google_identities": ("sub",),
+    "register_items": ("item_id",),
 }
 
 
