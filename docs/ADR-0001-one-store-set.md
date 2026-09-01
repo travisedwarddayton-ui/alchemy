@@ -88,3 +88,76 @@ is the client's, and the lakehouse is ours.
 * **MinIO is the next question, not this one.** Inside a single container its
   value is the S3 API and a future scale out, and its cost is a process and a
   console. Answer it separately.
+
+## Amendment, same day: multi-tenancy
+
+Travis: *"Think in terms of multitenancy. If we go duckdb + sqlite we have a
+single writer, if we go lancedb we can host many tenants in a single container."*
+
+The constraint is real and it is stated precisely: **one DuckDB file admits one
+writing process, and SQLite serialises writers.** What that does not settle is the
+store, because the limit is per file rather than per container.
+
+### The shape is the same either way
+
+LanceDB's own answer to multi-tenancy is a dataset per tenant, which is how the
+lakehouse in this estate is already organised. So the choice is not isolated
+versus shared. It is **which engine sits behind a per tenant boundary**, and a
+DuckDB file per tenant gives the same parallelism as a Lance dataset per tenant:
+different files, different locks, no contention.
+
+### The finding that reframes the question
+
+**This app is single tenant today.** `documents` has no tenant column. `brand` is
+a partition *within* one company and `scope` in the ledger is that company's
+cloisonnement. Sede is multi tenant; this side is not. So multi-tenancy is new
+work whichever store wins, and the store decides what kind of work it is:
+
+* **Shared tables**, LanceDB or otherwise: every one of the six governed views,
+  the twelve MCP tools and the whole pipeline gains a tenant predicate. **Each
+  one that misses it is a cross tenant leak**, in the product whose entire claim
+  is that it can prove what an assistant could reach. That is the one class of
+  bug this product cannot ship.
+* **A database per tenant**: the existing SQL is correct unchanged, isolation is
+  physical rather than a `WHERE` clause, erasure is deleting a directory (and
+  this app already sells certified destruction), and a backup is a file copy.
+
+### And the write concurrency is not where the ceiling is
+
+Measured in this repo rather than assumed:
+
+* `supervisord.conf` runs uvicorn with `--workers 1`. One process.
+* `app/main.py` has `POOL = ThreadPoolExecutor(max_workers=1)`. **Ingest is
+  deliberately one document at a time.**
+* Every write is preceded by a classification call to a single local model on a
+  single GPU, which serialises anyway.
+
+Choosing a store for write concurrency optimises an end that is not the
+bottleneck, and per tenant files remove the contention regardless.
+
+### The decision, refined
+
+    per tenant   DuckDB file      the governed record: documents, chunks,
+                                  vectors, entities, projected obligations
+    per tenant   SQLite file      the hash chained ledger. Chains are already
+                                  serial by construction, and one per tenant
+                                  means no tenant waits on another's chain
+    one shared   small SQLite     the scheduler's index: tenant, obligation,
+                                  due date, state. The alert it fires commits to
+                                  that tenant's own ledger
+    fleet level  LanceDB          the lakehouse. Cross tenant analytics, and
+                                  evidence across deployments. Outside the
+                                  container, where it already lives
+
+Open on demand with an LRU of connections, a bounded buffer pool per instance,
+and closed when idle. At the thousand tenant target Sede already carries, most
+are idle at any moment and a nightly due date sweep is a millisecond query per
+file.
+
+### The reversal condition, and it is a real one
+
+**A database per tenant assumes one process owns the file.** The moment this runs
+as several replicas behind a load balancer, that assumption breaks and Lance on
+object storage becomes the right answer. Today the constraint is the opposite:
+one Docker container, decided the same day. If that changes, this ADR is the
+first thing to reopen.
