@@ -50,8 +50,34 @@ header{background:#fff;border-right:1px solid var(--line);width:236px;flex-shrin
 .gbtn:hover{background:#f8f9fa;box-shadow:0 1px 3px rgba(60,64,67,.2)}
 .gbtn svg{width:18px;height:18px;display:block}
 .gbtn.ghost{font-weight:500;color:#5f6368}
-.signin{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.signin .ruri{font-size:10.5px;color:#9aa0a6;font-family:ui-monospace,Menlo,monospace}
+.signlink{font-size:13px;font-weight:600;color:var(--brand);text-decoration:none;
+  padding:8px 12px;border-radius:8px}
+.signlink:hover{background:var(--brand-soft)}
+
+/* the sign in slide */
+/* The .viz panel this sits in is already a white card, so this one draws no
+   border of its own. A card inside a card reads as a mistake. */
+.authcard{background:none;border:0;padding:4px 2px;max-width:520px;margin:0 auto;
+  text-align:center}
+.gbtn.big{width:100%;justify-content:center;padding:13px 18px;font-size:15px;min-height:48px}
+.authnote{font-size:12.5px;color:#6b7280;margin:10px 0 0}
+.authnow{display:flex;align-items:center;gap:14px;text-align:left}
+.authnow .ok{width:34px;height:34px;border-radius:50%;background:#137333;color:#fff;
+  display:grid;place-items:center;font-size:17px;flex:0 0 auto}
+.authnow b{display:block;font-size:14.5px}
+.authnow span{font-size:12.5px;color:#6b7280}
+.rulecard{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;text-align:left}
+.rulecard .rc{background:#f8f9fb;border:1px solid #eceef2;border-radius:10px;padding:13px 14px}
+.rulecard .h{font-size:12.5px;font-weight:700;color:var(--ink,#111);margin-bottom:5px}
+.rulecard .d{font-size:12px;color:#5f6368;line-height:1.45}
+.scopes{margin-top:20px;text-align:left;border-top:1px solid #eceef2;padding-top:16px}
+.scopes .sh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  color:#9aa0a6;margin-bottom:10px}
+.scopes .sr{display:flex;gap:10px;font-size:12.5px;margin-bottom:7px;line-height:1.45}
+.scopes .sr b{flex:0 0 40%;color:var(--ink,#111)}
+.scopes .sr span{color:#5f6368}
+.scopes .sf{font-size:11.5px;color:#6b7280;margin-top:10px;font-style:italic}
+@media (max-width:640px){.rulecard{grid-template-columns:1fr}.scopes .sr{flex-direction:column;gap:2px}.scopes .sr b{flex:none}}
 @media (max-width:760px){.who .whoami{display:none}.who{padding-right:8px}}
 header .brand{display:flex;align-items:center;gap:11px;flex-shrink:0;
   padding:19px 16px 17px;border-bottom:1px solid var(--line-2)}
@@ -735,8 +761,83 @@ th.pvcol{color:var(--accent)}
         </div>
       </div>
       <div class="row" style="justify-content:center;margin-top:22px">
-        <button class="btn" onclick="closeIntro('upload')">Upload your first file</button>
-        <button class="btn ghost" onclick="closeIntro('documents')">See the corpus</button>
+        <button class="btn" onclick="introGo(1)">Continue</button>
+      </div>
+    </div>
+
+    <!-- 4 -------------------------------------------------------------
+         The tour ends where the product starts: with an account. It is the
+         last slide rather than a corner of the masthead because signing in is
+         the first thing a person does here, and the tenant it puts them in is
+         the single most consequential thing about their session. -->
+    <div class="slide" data-i="3">
+      <p class="step">Last step</p>
+      <h2>Create an account, or sign in</h2>
+      <p class="say">One account does two jobs: it says who you are, and it decides
+        <b>whose workspace you are in</b>. Nothing else in here can cross that line.</p>
+
+      <div class="viz">
+        <div class="authcard">
+          {% if session %}
+            <div class="authnow">
+              <div class="ok">&#10003;</div>
+              <div>
+                <b>Signed in as {{ session.e }}</b>
+                <span>{{ tenant_label }} &middot; {{ tenant }}</span>
+              </div>
+            </div>
+            <div class="row" style="justify-content:center;margin-top:18px">
+              <button class="btn" onclick="closeIntro('upload')">Upload your first file</button>
+              <a class="btn ghost" href="/auth/logout">Sign out</a>
+            </div>
+          {% elif google_configured %}
+            <a class="gbtn big" href="/auth/google/start">
+              <svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.3-.2-1.9H9v3.5h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8l3-2.3z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>
+              Continue with Google
+            </a>
+            <p class="authnote">There is no separate sign up. The first time you
+              continue, the account is created.</p>
+
+            <div class="rulecard">
+              <div class="rc">
+                <div class="h">A work address on your own domain</div>
+                <div class="d">Your whole company shares one workspace, so a
+                  colleague signing in tomorrow finds the same documents.</div>
+              </div>
+              <div class="rc">
+                <div class="h">A personal address</div>
+                <div class="d">You get a workspace of your own that nobody else
+                  can reach, not even someone using the same email domain.</div>
+              </div>
+            </div>
+
+            <div class="scopes">
+              <div class="sh">What you will be asked to allow, and why</div>
+              <div class="sr"><b>Google Drive, read only</b><span>so documents can be
+                brought in without you downloading and re uploading them</span></div>
+              <div class="sr"><b>Gmail, read only</b><span>because the dates that
+                catch people out arrive as mail, not as files</span></div>
+              <div class="sr"><b>Your name and address</b><span>so the audit log
+                names a person rather than "system"</span></div>
+              <div class="sf">Read only, both of them. Nothing here sends mail or
+                writes to your Drive, and you can revoke it from your Google
+                account at any time.</div>
+            </div>
+          {% else %}
+            <div class="authnow">
+              <div class="ok" style="background:#9aa0a6">&#33;</div>
+              <div>
+                <b>Sign in is not configured</b>
+                <span>Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and register
+                  <code>{{ redirect_uri }}</code></span>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:center;margin-top:18px">
+        <button class="btn ghost" onclick="closeIntro('upload')">Look around first</button>
       </div>
     </div>
 
@@ -768,22 +869,11 @@ th.pvcol{color:var(--accent)}
         <span>{{ tenant_label }} &middot; {{ tenant }}</span>
       </div>
       <a class="gbtn ghost" href="/auth/logout">Sign out</a>
-    {% elif google_configured %}
-      <div class="signin">
-        <a class="gbtn" href="/auth/google/start">
-          <svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.3-.2-1.9H9v3.5h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8l3-2.3z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>
-          Sign in with Google
-        </a>
-        <!-- Shown because the one thing that breaks this flow is a redirect URI
-             that is not registered, and the fix is to paste this exact string
-             into the OAuth client. Google's error names it; so does this. -->
-        <code class="ruri" title="Register this exact URI on the OAuth client">{{ redirect_uri }}</code>
-      </div>
     {% else %}
-      <div class="whoami">
-        <b>{{ tenant }}</b>
-        <span>sign in not configured</span>
-      </div>
+      <!-- A quiet link, not a button. Signing in belongs at the end of the tour
+           where it is explained, and this is the way back to it for anyone who
+           skipped. -->
+      <a class="signlink" href="#signin" onclick="openSignIn();return false;">Sign in</a>
     {% endif %}
   </div>
   <!-- Grouped by what a person came to do, not by what fit on one line. The
@@ -1107,7 +1197,11 @@ function renderIntro(){
     `<button class="dot ${i===islide?'on':''}" onclick="introTo(${i})"
        aria-label="Step ${i+1}"></button>`).join('');
   $('#iprev').style.visibility = islide ? 'visible' : 'hidden';
-  $('#inext').textContent = islide === s.length-1 ? 'Start using it' : 'Next';
+  // The last slide is the account, and it carries its own actions. A generic
+  // "Next" there would be a third button competing with the one that matters.
+  const last = islide === s.length-1;
+  $('#inext').style.visibility = last ? 'hidden' : 'visible';
+  $('#inext').textContent = last ? '' : 'Next';
 }
 function introTo(i){
   const n = document.querySelectorAll('#intro .slide').length;
@@ -1116,8 +1210,14 @@ function introTo(i){
 }
 function introGo(d){
   const n = document.querySelectorAll('#intro .slide').length;
-  if(islide + d >= n) return closeIntro('upload');   // "Start using it"
+  if(islide + d >= n) return closeIntro('upload');
   introTo(islide + d);
+}
+/* The way back to the account page for anyone who skipped the tour. */
+function openSignIn(){
+  const n = document.querySelectorAll('#intro .slide').length;
+  $('#intro').classList.add('on'); document.body.classList.add('locked');
+  introTo(n - 1);
 }
 function openIntro(){
   islide = 0; renderIntro();
@@ -2050,7 +2150,8 @@ if(location.hash.length>1) showTab(location.hash.slice(1));
   const m = location.hash.match(/^#tour(?:-(\d+))?$/);
   let seen = false;
   try{ seen = localStorage.getItem(SEEN) === '1'; }catch(e){}
-  if(m){ openIntro(); introTo(Number(m[1] || 1) - 1); }
+  if(location.hash === '#signin'){ openSignIn(); }
+  else if(m){ openIntro(); introTo(Number(m[1] || 1) - 1); }
   else if(!seen && location.hash.length <= 1) openIntro();
   else renderIntro();
 })();
