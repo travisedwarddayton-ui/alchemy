@@ -1,0 +1,98 @@
+# State, 1 September 2026: Alchemy exists
+
+Cloned from `pfg-governance-poc` at `12441dd` and rebranded the same day. Running
+locally, not deployed anywhere, no public hostname.
+
+## What it is
+
+One Docker container that takes any file a business has, extracts it, classifies
+it against a policy compiled from that business's own written policy, promotes
+only what passes, and serves the governed result to Claude over MCP. A hash
+chained SQLite ledger is the system of record. It **is** the warehouse, which is
+what makes a company with no warehouse a qualified buyer.
+
+## The value proposition, in Travis's words
+
+> Small businesses miss dates and lose track of who can reach what, because the
+> record is spread across tools nobody owns, and the cost lands as fines, lapsed
+> documents, and decisions made blind.
+
+Three of those four are built today. **Dates are captured, not watched**: every
+date in every document is extracted as an entity and is queryable, and there is
+no due date register, no threshold and no alert. That gap is named in the README
+twice and kept out of the masthead on purpose. It is the first thing to build.
+
+## What was deliberately left behind
+
+`docs/analysis/` did not come across, and the history is fresh rather than a
+fork so it is not recoverable from this repo either. Those nineteen pains and
+twenty one requirements quote a named client's corpus: directorate audits, a
+signed engagement with its fees, quotations with day rates. `tests/verify_analysis.py`
+went with them, since its whole subject was that corpus.
+
+Also removed: the client's brand list, their two internal applications, the
+French terms of art out of the Skill, their staff names out of the preview UI,
+and the tunnel id and token path out of the README.
+
+## The decision that shaped the rebrand
+
+Identity is **configuration**, not a find and replace to a second hard coded
+name. `PRODUCT_NAME`, `PRODUCT_TAGLINE`, `ORG_NAME`, `ORG_DESCRIPTION`,
+`ORG_MARK`, `PARTITION_LABEL`, `PARTITIONS`, `TENANT_CATEGORIES` and
+`TENANT_ENTITY_TYPES` are all environment data, so a second client is a different
+environment rather than a fork. This is the rule `vocabulary.py` already argued
+for itself, applied to the rest of the product.
+
+`ORG_NAME` is EMPTY by default and `config.org_clause()` returns nothing when it
+is unset, so the classifier prompt names no organisation at all. A default there
+would put an invented client into every classification decision.
+
+## Three defects the rebrand exposed, all fixed at the class level
+
+1. **`_canonical` did not check that a synonym's target exists.** With the tenant
+   vocabulary now empty, `club` still resolved to `club_site` and would have
+   written a value into the database that no rule could match: the exact failure
+   the vocabulary module exists to prevent. It falls back now.
+2. **`reconcile_types` ranked an unlisted type at -99**, below `other`, so a
+   tenant label lost a tie to the escape hatch. Ranking is a function now and an
+   unlisted label sits just above `other`.
+3. **The app would not boot from a clone of its own tracked files.** `app/static`
+   was an empty, untracked directory, so a fresh clone had no such path and
+   `StaticFiles` raised on a mount holding zero files. The mount is conditional
+   now. Worth knowing: this defect was invisible in the source repo because the
+   untracked directory existed on that disk.
+
+## Verified, not assumed
+
+- `tests/test_vocabulary_and_partition.py`: **70 of 70** pass, including four new
+  checks that a tenant vocabulary set in the environment reaches the model
+  prompt, the synonym table and the reconciler.
+- Container built and running: `/health` returns `ok: true`, `llm: true` against
+  `qwen3-30b`, audit chain intact.
+- `/mcp/` answers 401 unauthenticated, advertising scope `alchemy:read`.
+- The console renders as Alchemy, mark `AL`, partition column labelled from
+  configuration.
+
+## Where it runs
+
+| | |
+|---|---|
+| Container | `alchemy`, image `alchemy:0.1.0` |
+| Ports | **8124** UI and MCP, **9102** MinIO console |
+| Volume | `alchemy_alchemy-data` |
+| Model | host vLLM on `:8000`, `qwen3-30b` |
+
+Ports and volume are deliberately not 8123, 9101 and `pfg-data`, so this runs
+beside the PoC it came from and neither touches the other's state.
+
+## Open
+
+- **The dates lane.** A due date register, thresholds, and something that tells a
+  person a certificate lapses in three weeks. Named as the next build.
+- **No deployment.** No hostname, no tunnel, no systemd unit. The README says
+  what shape that takes when it is wanted.
+- **The container side and HTTP side test suites** need a running instance and
+  were not run against this one yet: exclusion contract, ledger contract, chain
+  concurrency, DuckDB attach, mobile layout.
+- **`OAUTH_PASSPHRASE` defaults to `change-me`.** Fine on localhost, not fine the
+  moment this has a public hostname.
