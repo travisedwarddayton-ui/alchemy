@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS chunk_vectors (
 );
 """
 
+# Registered so a tenant created at request time gets these tables too.
+db.register_schema("embed", SCHEMA_SQL)
+
 
 def ensure_schema() -> None:
     db.execute(SCHEMA_SQL.strip())
@@ -86,10 +89,10 @@ def index_document(doc_id: str) -> int:
         vecs = embed_texts([c["text"] for c in chunks])
     except Exception:                                    # noqa: BLE001
         return 0
-    db.execute("DELETE FROM chunk_vectors WHERE doc_id = ?", [doc_id])
+    db.delete_where("chunk_vectors", "doc_id = ?", [doc_id])
     for c, v in zip(chunks, vecs):
-        db.execute("INSERT INTO chunk_vectors VALUES (?,?,?,?,?)",
-                   [c["chunk_id"], doc_id, c["seq"], len(v), v])
+        db.insert_values("chunk_vectors",
+                         [c["chunk_id"], doc_id, c["seq"], len(v), v])
     return len(vecs)
 
 

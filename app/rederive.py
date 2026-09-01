@@ -79,10 +79,9 @@ def rederive_one(doc: dict, dry_run: bool, on_progress=None) -> dict:
         result["error"] = (f"every window failed after {st['retried']} split retries, "
                            f"rows left untouched")
         return result
-    db.execute("DELETE FROM doc_entities WHERE doc_id = ?", [doc["doc_id"]])
+    db.delete_where("doc_entities", "doc_id = ?", [doc["doc_id"]])
     for (etype, value), n in counts.items():
-        db.execute("INSERT INTO doc_entities VALUES (?,?,?,?)",
-                   [doc["doc_id"], etype, value, n])
+        db.insert_values("doc_entities", [doc["doc_id"], etype, value, n])
     return result
 
 

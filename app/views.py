@@ -40,6 +40,7 @@ a rule being toggled.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from . import config, db, ledger
@@ -55,6 +56,9 @@ CREATE TABLE IF NOT EXISTS doc_access (
     refreshed_at  TIMESTAMP
 );
 """
+
+# Registered so a tenant created at request time gets these tables too.
+db.register_schema("views", ACCESS_SQL)
 
 VIEWS_SQL = {
     "v_documents": """
@@ -186,10 +190,11 @@ def refresh_access(doc_id: str | None = None) -> int:
             rank = len(config.SENSITIVITY_ORDER)
         allow_raw = (rank < gate) and d["action"] not in (
             "deny_raw_text", "deny_ingest", "hold_quarantine")
-        db.execute("DELETE FROM doc_access WHERE doc_id = ?", [did])
-        db.execute("INSERT INTO doc_access VALUES (?,?,?,?,?,?,now())",
-                   [did, d["action"], d.get("rule"), d.get("policy"),
-                    ", ".join(d.get("redact_entity_types") or []), allow_raw])
+        db.delete_where("doc_access", "doc_id = ?", [did])
+        db.insert_values("doc_access",
+                         [did, d["action"], d.get("rule"), d.get("policy"),
+                          ", ".join(d.get("redact_entity_types") or []), allow_raw,
+                          datetime.now(timezone.utc).replace(tzinfo=None)])
     return len(ids)
 
 

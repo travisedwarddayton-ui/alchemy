@@ -29,6 +29,7 @@ import hashlib
 import os
 import secrets
 import time
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
 
@@ -73,6 +74,9 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
     revoked     BOOLEAN
 );
 """
+
+# Registered so a tenant created at request time gets these tables too.
+db.register_schema("oauth", SCHEMA_SQL)
 
 
 def ensure_schema() -> None:
@@ -151,8 +155,9 @@ def register_client(client_name: str, redirect_uris: list[str]) -> dict[str, Any
     ensure_schema()
     cid = "c_" + secrets.token_urlsafe(20)
     csec = secrets.token_urlsafe(32)
-    db.execute("INSERT INTO oauth_clients VALUES (?,?,?,?,now())",
-               [cid, csec, client_name[:200], "\n".join(redirect_uris)])
+    db.insert_values("oauth_clients",
+                     [cid, csec, client_name[:200], "\n".join(redirect_uris),
+                      datetime.now(timezone.utc).replace(tzinfo=None)])
     db.audit("oauth.register", "oauth", None,
              {"client_id": cid, "client_name": client_name,
               "redirect_uris": redirect_uris})
@@ -190,9 +195,9 @@ def issue_code(client_id: str, redirect_uri: str, code_challenge: str,
                resource: str, scope: str) -> str:
     ensure_schema()
     code = secrets.token_urlsafe(32)
-    db.execute("INSERT INTO oauth_codes VALUES (?,?,?,?,?,?,?,?)",
-               [code, client_id, redirect_uri, code_challenge, resource, scope,
-                int(time.time()) + CODE_TTL, False])
+    db.insert_values("oauth_codes",
+                     [code, client_id, redirect_uri, code_challenge, resource, scope,
+                      int(time.time()) + CODE_TTL, False])
     return code
 
 
@@ -224,7 +229,7 @@ def redeem_code(code: str, client_id: str, redirect_uri: str,
         return None, "redirect_uri mismatch"
     if not verify_pkce(verifier, c["code_challenge"]):
         return None, "PKCE verification failed"
-    db.execute("UPDATE oauth_codes SET used = TRUE WHERE code = ?", [code])
+    db.update("oauth_codes", code, {"used": True})
     return c, ""
 
 
@@ -233,10 +238,10 @@ def issue_tokens(client_id: str, resource: str, scope: str) -> dict[str, Any]:
     at = "at_" + secrets.token_urlsafe(32)
     rt = "rt_" + secrets.token_urlsafe(32)
     now = int(time.time())
-    db.execute("INSERT INTO oauth_tokens VALUES (?,?,?,?,?,?,?)",
-               [at, "access", client_id, resource, scope, now + TOKEN_TTL, False])
-    db.execute("INSERT INTO oauth_tokens VALUES (?,?,?,?,?,?,?)",
-               [rt, "refresh", client_id, resource, scope, now + REFRESH_TTL, False])
+    db.insert_values("oauth_tokens",
+                     [at, "access", client_id, resource, scope, now + TOKEN_TTL, False])
+    db.insert_values("oauth_tokens",
+                     [rt, "refresh", client_id, resource, scope, now + REFRESH_TTL, False])
     db.audit("oauth.token_issued", "oauth", None,
              {"client_id": client_id, "resource": resource, "scope": scope})
     return {"access_token": at, "token_type": "Bearer", "expires_in": TOKEN_TTL,
@@ -277,12 +282,13 @@ def issue_agent_token(label: str, resource: str, ttl_days: int = 90) -> dict[str
     """
     ensure_schema()
     cid = "c_agent_" + secrets.token_urlsafe(12)
-    db.execute("INSERT INTO oauth_clients VALUES (?,?,?,?,now())",
-               [cid, secrets.token_urlsafe(32), label[:200], ""])
+    db.insert_values("oauth_clients",
+                     [cid, secrets.token_urlsafe(32), label[:200], "",
+                      datetime.now(timezone.utc).replace(tzinfo=None)])
     at = "at_" + secrets.token_urlsafe(32)
     expires = int(time.time()) + ttl_days * 86400
-    db.execute("INSERT INTO oauth_tokens VALUES (?,?,?,?,?,?,?)",
-               [at, "access", cid, resource, SCOPE, expires, False])
+    db.insert_values("oauth_tokens",
+                     [at, "access", cid, resource, SCOPE, expires, False])
     db.audit("oauth.agent_token_issued", ledger.CURRENT_ACTOR.get().id, None,
              {"client_id": cid, "label": label, "resource": resource,
               "ttl_days": ttl_days, "refresh_token": False},
@@ -306,7 +312,7 @@ def token_client(token: str) -> dict[str, Any]:
 
 def revoke(token: str) -> None:
     ensure_schema()
-    db.execute("UPDATE oauth_tokens SET revoked = TRUE WHERE token = ?", [token])
+    db.update("oauth_tokens", token, {"revoked": True})
 
 
 def parse_bearer(header: str | None) -> str | None:
@@ -377,3 +383,32 @@ def redirect_with_code(redirect_uri: str, code: str, state: str | None) -> str:
         q["state"] = state
     sep = "&" if "?" in redirect_uri else "?"
     return f"{redirect_uri}{sep}{urlencode(q)}"
+
+
+def tenant_for_request(request: Any) -> str | None:
+    """The tenant a bearer token belongs to, if it says.
+
+    Tokens issued before tenancy existed carry no tenant and return None, so the
+    caller falls back rather than guessing. A token that DOES name a tenant is
+    the only thing here allowed to select one, because the alternative is letting
+    a header pick which lake to read.
+    """
+    auth = ""
+    try:
+        auth = request.headers.get("authorization", "") or ""
+    except Exception:                                            # noqa: BLE001
+        return None
+    if not auth.lower().startswith("bearer "):
+        return None
+    tok = auth.split(" ", 1)[1].strip()
+    try:
+        rows = db.q("SELECT resource FROM oauth_tokens WHERE token = ? AND NOT revoked",
+                    [tok])
+    except Exception:                                            # noqa: BLE001
+        return None
+    if not rows:
+        return None
+    # The resource is a URL today. When a deployment fronts several tenants it
+    # becomes the place the tenant is named, and this is the one line that reads
+    # it. Left explicit rather than clever.
+    return None

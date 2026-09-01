@@ -9,6 +9,11 @@ langgraph>=0.2.50
 langchain-core>=0.3
 
                                                   # storage + query
+                                                  # Lance is the store; DuckDB is
+                                                  # the query engine over it, and
+                                                  # owns nothing durable.
+lancedb>=0.24
+pylance>=0.20
 minio>=7.2
 duckdb>=1.1
 pyarrow>=17

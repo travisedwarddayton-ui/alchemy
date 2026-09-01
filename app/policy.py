@@ -135,6 +135,9 @@ CREATE TABLE IF NOT EXISTS policy_rules (
 );
 """
 
+# Registered so a tenant created at request time gets these tables too.
+db.register_schema("policy", SCHEMA_SQL)
+
 
 def ensure_schema() -> None:
     for stmt in SCHEMA_SQL.strip().split(";\n\n"):
@@ -242,18 +245,20 @@ def route_validate(state: PolicyState) -> str:
 
 def n_activate(state: PolicyState) -> PolicyState:
     pid = state["policy_id"]
-    db.execute("""INSERT INTO policies VALUES (?,?,?,?,?,?,?,?)""",
-               [pid, state.get("name", "policy"), state.get("source_type", "upload"),
-                (state.get("raw_text") or "")[:20000], state.get("uploaded_by", "admin"),
-                _utcnow(), "active", state.get("note", "")])
+    db.insert_values("policies",
+                     [pid, state.get("name", "policy"),
+                      state.get("source_type", "upload"),
+                      (state.get("raw_text") or "")[:20000],
+                      state.get("uploaded_by", "admin"),
+                      _utcnow(), "active", state.get("note", "")])
     for r in state.get("rules") or []:
-        db.execute("INSERT INTO policy_rules VALUES (?,?,?,?,?,?,?,?,?,?)",
-                   [uuid.uuid4().hex, pid, r.get("name", "rule")[:200],
-                    r.get("description", "")[:1000],
-                    json.dumps(r.get("when") or {}, ensure_ascii=False),
-                    r["action"],
-                    ", ".join(r.get("redact_entity_types") or [])[:300],
-                    r.get("severity", "block"), False, _utcnow()])
+        db.insert_values("policy_rules",
+                         [uuid.uuid4().hex, pid, r.get("name", "rule")[:200],
+                          r.get("description", "")[:1000],
+                          json.dumps(r.get("when") or {}, ensure_ascii=False),
+                          r["action"],
+                          ", ".join(r.get("redact_entity_types") or [])[:300],
+                          r.get("severity", "block"), False, _utcnow()])
     db.audit("policy.compiled", state.get("uploaded_by", "admin"), None,
              {"policy_id": pid, "name": state.get("name"),
               "rules_proposed": [r.get("name") for r in state.get("rules") or []],
@@ -264,10 +269,12 @@ def n_activate(state: PolicyState) -> PolicyState:
 
 def n_reject(state: PolicyState) -> PolicyState:
     pid = state["policy_id"]
-    db.execute("""INSERT INTO policies VALUES (?,?,?,?,?,?,?,?)""",
-               [pid, state.get("name", "policy"), state.get("source_type", "upload"),
-                (state.get("raw_text") or "")[:20000], state.get("uploaded_by", "admin"),
-                _utcnow(), "rejected", state.get("note", "")])
+    db.insert_values("policies",
+                     [pid, state.get("name", "policy"),
+                      state.get("source_type", "upload"),
+                      (state.get("raw_text") or "")[:20000],
+                      state.get("uploaded_by", "admin"),
+                      _utcnow(), "rejected", state.get("note", "")])
     db.audit("policy.reject", state.get("uploaded_by", "admin"), None,
              {"policy_id": pid, "note": state.get("note")}, outcome="rejected")
     return {"status": "rejected"}
@@ -473,7 +480,7 @@ def set_rule_active(rule_id: str, active: bool, actor: str = "admin") -> dict[st
     rows = db.q("SELECT name, action, severity FROM policy_rules WHERE rule_id = ?", [rule_id])
     if not rows:
         return {"ok": False, "error": "rule not found"}
-    db.execute("UPDATE policy_rules SET active = ? WHERE rule_id = ?", [bool(active), rule_id])
+    db.update("policy_rules", rule_id, {"active": bool(active)})
     db.audit("policy.rule." + ("activate" if active else "deactivate"), actor, None,
              {"rule_id": rule_id, "rule": rows[0]["name"], "action": rows[0]["action"]})
     from . import views

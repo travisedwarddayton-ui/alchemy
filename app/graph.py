@@ -110,16 +110,15 @@ def n_ingest(state: IngestState) -> IngestState:
         raise
     ledger.complete_object_op(op)
 
-    db.execute(
-        """INSERT INTO documents
-           (doc_id, filename, content_type, modality, extension, size_bytes, sha256,
-            bucket, object_key, brand, uploaded_by, uploaded_at, processed_at,
-            status, error)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL)""",
+    db.insert(
+        "documents",
+        dict(zip(("doc_id", "filename", "content_type", "modality", "extension",
+                  "size_bytes", "sha256", "bucket", "object_key", "brand",
+                  "uploaded_by", "uploaded_at", "status"),
         [state["doc_id"], state["filename"], state.get("content_type", ""),
          "unknown", ext, size, digest, config.BUCKET_QUARANTINE, key,
          state.get("brand", "Group"), state.get("uploaded_by", "ui"),
-         _utcnow(), "quarantined"])
+         _utcnow(), "quarantined"])))
 
     db.audit("document.ingest", state.get("uploaded_by", "ui"), state["doc_id"],
              {"filename": state["filename"], "sha256": digest, "size": size,
@@ -146,8 +145,8 @@ def n_duplicate(state: IngestState) -> IngestState:
 # ------------------------------------------------------------------- node: probe
 def n_probe(state: IngestState) -> IngestState:
     modality = extractors.modality_for(state["filename"])
-    db.execute("UPDATE documents SET modality = ?, status = ? WHERE doc_id = ?",
-               [modality, "processing", state["doc_id"]])
+    db.update("documents", state["doc_id"],
+              {"modality": modality, "status": "processing"})
     return {"modality": modality, "status": "processing",
             "log": [f"modality = {modality}"]}
 
@@ -331,18 +330,17 @@ def n_persist(state: IngestState) -> IngestState:
     doc_id = state["doc_id"]
     cls = state.get("classification") or _classification_default("no classifier ran")
 
-    db.execute("DELETE FROM doc_technical WHERE doc_id = ?", [doc_id])
+    db.delete_where("doc_technical", "doc_id = ?", [doc_id])
     for k, v in (state.get("technical") or {}).items():
-        db.execute("INSERT INTO doc_technical VALUES (?,?,?)", [doc_id, str(k), str(v)[:1000]])
+        db.insert_values("doc_technical", [doc_id, str(k), str(v)[:1000]])
 
-    db.execute("DELETE FROM doc_chunks WHERE doc_id = ?", [doc_id])
+    db.delete_where("doc_chunks", "doc_id = ?", [doc_id])
     for i, ch in enumerate(state.get("chunks") or []):
-        db.execute("INSERT INTO doc_chunks VALUES (?,?,?,?,?)",
-                   [f"{doc_id}:{i}", doc_id, i, ch, len(ch)])
+        db.insert_values("doc_chunks", [f"{doc_id}:{i}", doc_id, i, ch, len(ch)])
 
-    db.execute("DELETE FROM doc_classification WHERE doc_id = ?", [doc_id])
-    db.execute(
-        """INSERT INTO doc_classification VALUES (?,?,?,?,?,?,?,?,?)""",
+    db.delete_where("doc_classification", "doc_id = ?", [doc_id])
+    db.insert_values(
+        "doc_classification",
         [doc_id, cls.get("sensitivity", "confidential"),
          bool(cls.get("contains_personal_data", True)),
          ", ".join(cls.get("personal_data_types") or [])[:500],
@@ -351,13 +349,13 @@ def n_persist(state: IngestState) -> IngestState:
          cls.get("language", "und")[:20],
          cls.get("model", "unknown"), _utcnow()])
 
-    db.execute("DELETE FROM doc_entities WHERE doc_id = ?", [doc_id])
+    db.delete_where("doc_entities", "doc_id = ?", [doc_id])
     for e in state.get("entities") or []:
         # Belt and braces. n_entities already canonicalised; doing it again here
         # means no future caller can reach this table with a free text type.
         etype, _ = vocabulary.canonical_entity_type(e["type"])
-        db.execute("INSERT INTO doc_entities VALUES (?,?,?,?)",
-                   [doc_id, etype, e["value"], e.get("mentions", 1)])
+        db.insert_values("doc_entities",
+                         [doc_id, etype, e["value"], e.get("mentions", 1)])
 
     db.audit("document.classified", "pipeline", doc_id,
              {"sensitivity": cls.get("sensitivity"),
@@ -417,9 +415,10 @@ def n_deny(state: IngestState) -> IngestState:
         storage.client().remove_object(config.BUCKET_QUARANTINE, key)
     except Exception:                                    # noqa: BLE001
         pass
-    db.execute("DELETE FROM doc_chunks WHERE doc_id = ?", [doc_id])
-    db.execute("UPDATE documents SET status = ?, error = ?, processed_at = ? WHERE doc_id = ?",
-               ["denied", f"denied by policy rule: {rule}"[:400], _utcnow(), doc_id])
+    db.delete_where("doc_chunks", "doc_id = ?", [doc_id])
+    db.update("documents", doc_id,
+              {"status": "denied", "error": f"denied by policy rule: {rule}"[:400],
+               "processed_at": _utcnow()})
     db.audit("document.deny", "pipeline", doc_id,
              {"rule": rule, "object_deleted": True}, outcome="denied")
     return {"status": "denied",
@@ -430,8 +429,10 @@ def n_hold(state: IngestState) -> IngestState:
     """Accepted but never promoted. Stays in quarantine, not queryable."""
     doc_id = state["doc_id"]
     rule = (state.get("policy_decision") or {}).get("rule", "policy")
-    db.execute("UPDATE documents SET status = ?, error = ?, processed_at = ? WHERE doc_id = ?",
-               ["held", f"held in quarantine by policy rule: {rule}"[:400], _utcnow(), doc_id])
+    db.update("documents", doc_id,
+              {"status": "held",
+               "error": f"held in quarantine by policy rule: {rule}"[:400],
+               "processed_at": _utcnow()})
     db.audit("document.hold", "pipeline", doc_id, {"rule": rule}, outcome="held")
     return {"status": "held",
             "log": [f"HELD in quarantine by policy '{rule}'. Not queryable."]}
@@ -445,16 +446,16 @@ def n_promote(state: IngestState) -> IngestState:
     try:
         storage.move(config.BUCKET_QUARANTINE, config.BUCKET_GOVERNED, key)
     except Exception as exc:                             # noqa: BLE001
-        db.execute("UPDATE documents SET status = ?, error = ? WHERE doc_id = ?",
-                   ["failed", f"promote failed: {exc}"[:400], doc_id])
+        db.update("documents", doc_id,
+                  {"status": "failed", "error": f"promote failed: {exc}"[:400]})
         db.audit("document.promote", "pipeline", doc_id, {"error": str(exc)[:200]},
                  outcome="failed")
         return {"status": "failed", "error": str(exc)[:400],
                 "log": [f"promote failed: {exc}"[:200]]}
 
-    db.execute(
-        "UPDATE documents SET status = ?, bucket = ?, processed_at = ? WHERE doc_id = ?",
-        ["ready", config.BUCKET_GOVERNED, _utcnow(), doc_id])
+    db.update("documents", doc_id,
+              {"status": "ready", "bucket": config.BUCKET_GOVERNED,
+               "processed_at": _utcnow()})
     db.audit("document.promote", "pipeline", doc_id,
              {"from": config.BUCKET_QUARANTINE, "to": config.BUCKET_GOVERNED})
     views.refresh_access(doc_id)
@@ -519,8 +520,9 @@ def run_ingest(filename: str, content_type: str, tmp_path: str,
     try:
         final = GRAPH.invoke(state)
     except Exception as exc:                             # noqa: BLE001
-        db.execute("UPDATE documents SET status = ?, error = ? WHERE doc_id = ?",
-                   ["failed", f"{type(exc).__name__}: {exc}"[:400], doc_id])
+        db.update("documents", doc_id,
+                  {"status": "failed",
+                   "error": f"{type(exc).__name__}: {exc}"[:400]})
         db.audit("document.pipeline", "pipeline", doc_id,
                  {"error": str(exc)[:300]}, outcome="failed")
         return {"doc_id": doc_id, "status": "failed", "error": str(exc)[:400]}
@@ -593,14 +595,14 @@ def erase_document(doc_id: str, reason: str = "",
         try:
             n = db.q(f"SELECT count(*) AS n FROM {table} WHERE doc_id = ?", [doc_id])
             purged += n[0]["n"] if n else 0
-            db.execute(f"DELETE FROM {table} WHERE doc_id = ?", [doc_id])
+            db.delete_where(table, "doc_id = ?", [doc_id])
         except Exception:                                # noqa: BLE001
             pass
 
     shown = d["filename"] if retain_filename else "redacted"
-    db.execute("""UPDATE documents SET status='erased', error=?, filename=?,
-                         processed_at=? WHERE doc_id=?""",
-               [f"erased: {reason}"[:400], shown, _utcnow(), doc_id])
+    db.update("documents", doc_id,
+              {"status": "erased", "error": f"erased: {reason}"[:400],
+               "filename": shown, "processed_at": _utcnow()})
 
     cert = ledger.record_erasure(doc_id, d["filename"], d["sha256"] or "",
                                  d["brand"] or "Group", reason, removed, purged,

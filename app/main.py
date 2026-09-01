@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import (config, console_auth, db, embed, graph, integrations, ledger,
+from . import (config, console_auth, db, embed, graph, integrations, lake, ledger,
                llm, ner, oauth,
                policy, rederive, semantic_graph, skill, storage, views,
                vocabulary)
@@ -42,11 +42,7 @@ async def lifespan(_app: FastAPI):
     os.makedirs(config.UPLOAD_TMP, exist_ok=True)
     storage.wait_ready()
     storage.ensure_buckets()
-    db.connect()
-    # The chain moves once, hashes intact, and must still verify afterwards.
-    mig = db.migrate_audit_to_ledger()
-    if mig.get("imported"):
-        print(f"[ledger] imported {mig['imported']} entries: {mig.get('verified')}")
+    db.connect()          # opens this tenant's engine and replays the lake into it
     # Finish or compensate any object intent that was interrupted by a restart.
     # Without this a crash between the ledger commit and the MinIO put leaves an
     # intent nobody ever resolves.
@@ -132,6 +128,34 @@ async def _require_operator(request: Request, call_next):
     return await call_next(request)
 
 
+# REGISTERED AFTER the actor for the same LIFO reason: the tenant has to be
+# established before anything reads or writes, because reading the wrong tenant's
+# lake is the failure this whole storage design exists to make impossible.
+@app.middleware("http")
+async def _tenant_context(request: Request, call_next):
+    """Put every request in exactly one tenant's lake.
+
+    Resolution order, first hit wins:
+      1. `X-Alchemy-Tenant`, for a deployment fronted by something that has
+         already authenticated the caller and can be trusted to say who they are
+      2. the tenant claimed by the bearer token, when one is presented
+      3. `DEFAULT_TENANT`
+
+    An unusable id fails the request rather than falling back, because a silent
+    fallback would serve the default tenant's documents to whoever asked wrongly.
+    """
+    name = (request.headers.get("x-alchemy-tenant")
+            or oauth.tenant_for_request(request)
+            or lake.DEFAULT_TENANT)
+    try:
+        with lake.acting_for(name):
+            return await call_next(request)
+    except ValueError:
+        return JSONResponse({"error": "unusable tenant",
+                             "detail": "X-Alchemy-Tenant is not a usable id."},
+                            status_code=400)
+
+
 # REGISTERED LAST ON PURPOSE. Starlette wraps middleware LIFO, so the last one
 # added is the outermost and runs first. When this sat above _require_operator
 # the guard ran before any actor was established, and every refused mutation was
@@ -179,6 +203,12 @@ if os.path.isdir(_STATIC):
 # Single worker: DuckDB is single writer and the GPU is a shared resource, so
 # serialising ingestion is correct rather than merely convenient.
 POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ingest")
+
+
+def _in_tenant(tenant: str, fn, *args, **kwargs):
+    """Run a queued job inside the tenant that queued it."""
+    with lake.acting_for(tenant):
+        return fn(*args, **kwargs)
 _JOBS: dict[str, dict[str, Any]] = {}
 _JOBS_LOCK = threading.Lock()
 
@@ -277,7 +307,11 @@ async def upload(file: UploadFile, brand: str = Form("Group")):
     job_id = os.path.basename(tmp_path)
     with _JOBS_LOCK:
         _JOBS[job_id] = {"state": "queued", "filename": file.filename}
-    POOL.submit(_run_job, job_id, file.filename,
+    # A ContextVar does not cross a thread boundary, and the pipeline thread
+    # writing into the wrong tenant's lake is the one bug this design must not
+    # have. So the tenant is captured here and re-entered inside the job.
+    tenant = lake.tenant()
+    POOL.submit(_in_tenant, tenant, _run_job, job_id, file.filename,
                 file.content_type or "application/octet-stream", tmp_path, brand)
     return {"job_id": job_id, "filename": file.filename, "state": "queued"}
 
@@ -365,7 +399,7 @@ def corpus_rederive(dry_run: bool = False, resume: bool = False,
             with _JOBS_LOCK:
                 _JOBS[job_id] = {"state": "error", "error": str(exc)[:500]}
 
-    POOL.submit(run)
+    POOL.submit(_in_tenant, lake.tenant(), run)
     return {"job_id": job_id, "state": "queued", "dry_run": dry_run,
             "resume": resume}
 
@@ -454,7 +488,7 @@ def connect_claude_reset():
     to tidy a screen.
     """
     n = db.q("SELECT count(*) AS n FROM oauth_tokens WHERE NOT revoked")[0]["n"]
-    db.execute("UPDATE oauth_tokens SET revoked = TRUE")
+    db.update_where("oauth_tokens", "NOT revoked", None, {"revoked": True})
     db.audit("oauth.revoke_all", ledger.CURRENT_ACTOR.get().id, None, {"tokens_revoked": n},
              outcome="revoked")
     return {"revoked": n}
@@ -666,11 +700,11 @@ def corpus_reset(confirm: str = Form("")):
     for tbl in ("doc_chunks", "doc_entities", "doc_technical",
                 "doc_classification", "doc_access", "chunk_vectors", "documents"):
         try:
-            db.execute(f"DELETE FROM {tbl}")
+            db.delete_where(tbl, "1 = 1")
         except Exception:                                      # noqa: BLE001
             pass
-    with ledger.tx() as con:
-        con.execute("DELETE FROM doc_exclusion")
+    with ledger.tx():
+        ledger.clear_exclusions("corpus reset")
         ledger.append("corpus.reset", None,
                       {"documents_removed": before, "objects_removed": objects,
                        "note": "demo reset. Not an erasure: no certificate "
@@ -1012,7 +1046,7 @@ async def policy_upload(file: UploadFile, name: str = Form("")):
 
 @app.post("/api/policy/{policy_id}/deactivate")
 def policy_deactivate(policy_id: str):
-    db.execute("UPDATE policies SET status='inactive' WHERE policy_id=?", [policy_id])
+    db.update("policies", policy_id, {"status": "inactive"})
     db.audit("policy.deactivate", ledger.CURRENT_ACTOR.get().id, None,
              {"policy_id": policy_id})
     return {"ok": True}

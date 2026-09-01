@@ -49,6 +49,9 @@ CREATE TABLE IF NOT EXISTS integrations (
 );
 """
 
+# Registered so a tenant created at request time gets these tables too.
+db.register_schema("integrations", SCHEMA_SQL)
+
 # (id, name, vendor, category, extraction_mode, auth, graph_node, notes)
 SEED: list[tuple[str, ...]] = [
     # Microsoft estate
@@ -173,8 +176,8 @@ def ensure_schema() -> None:
         if iid in have:
             continue
         status = row[8] if len(row) > 8 else ("manual" if mode == "upload" else "planned")
-        db.execute("INSERT INTO integrations VALUES (?,?,?,?,?,?,?,?,?,?)",
-                   [iid, name, vendor, cat, status, mode, auth, node, notes, False])
+        db.insert_values("integrations",
+                         [iid, name, vendor, cat, status, mode, auth, node, notes, False])
 
 
 def listing() -> list[dict[str, Any]]:
@@ -194,8 +197,7 @@ def set_enabled(integration_id: str, enabled: bool, actor: str = "admin") -> dic
                  {"integration": integration_id, "name": rows[0]["name"]})
         return {"ok": False, "requested": True,
                 "error": f"{rows[0]['name']}: extractor not built yet. Request logged."}
-    db.execute("UPDATE integrations SET enabled = ? WHERE integration_id = ?",
-               [bool(enabled), integration_id])
+    db.update("integrations", integration_id, {"enabled": bool(enabled)})
     db.audit("integration." + ("enable" if enabled else "disable"), actor, None,
              {"integration": integration_id, "name": rows[0]["name"]})
     return {"ok": True, "integration_id": integration_id, "enabled": bool(enabled)}

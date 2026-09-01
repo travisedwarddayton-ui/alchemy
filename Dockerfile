@@ -40,6 +40,7 @@ ENV PYTHONUNBUFFERED=1 \
     MINIO_ROOT_USER=alchemy \
     MINIO_ROOT_PASSWORD=alchemy123 \
     MINIO_ENDPOINT=127.0.0.1:9000 \
+    LAKE_ROOT=/data/lake \
     DUCKDB_PATH=/data/duckdb/alchemy.duckdb \
     LEDGER_PATH=/data/ledger/ledger.db \
     UPLOAD_TMP=/data/tmp \

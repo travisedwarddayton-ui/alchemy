@@ -77,8 +77,10 @@ OBJECT_OP_SCHEMA = pa.schema([
 ])
 
 ERASURE_SCHEMA = pa.schema([
-    ("doc_id", _S), ("filename", _S), ("sha256", _S), ("scope", _S),
-    ("certificate", _S), ("actor_id", _S), ("actor_label", _S), ("ts", _S),
+    ("erasure_id", _S), ("doc_id", _S), ("filename", _S), ("sha256", _S),
+    ("scope", _S), ("reason", _S), ("requested_by", _S), ("requested_at", _S),
+    ("completed_at", _S), ("objects_removed", pa.int64()),
+    ("rows_purged", pa.int64()), ("certificate", _S), ("chain_head", _S),
 ])
 
 
@@ -163,6 +165,28 @@ def append(action: str, doc_id: str | None = None, detail: Any = None,
         return row
 
     return lake.chain_append(AUDIT, AUDIT_SCHEMA, build)["hash"]
+
+
+def _append_locked(action: str, doc_id: str | None = None, detail: Any = None,
+                   outcome: str = "ok", actor: Actor | None = None) -> str:
+    """`append` for a caller that ALREADY holds the chain lock. flock is
+    reentrant per process here because `exclusive` also takes a threading lock,
+    but the head read must not be done twice, so this one builds inline."""
+    a = actor or CURRENT_ACTOR.get()
+    detail_s = detail if isinstance(detail, str) else json.dumps(
+        detail, ensure_ascii=False, default=str, sort_keys=True)
+    head = lake.last(AUDIT)
+    row = {
+        "seq": (head["seq"] + 1) if head else 1,
+        "ts": _utcnow(), "chain_version": CHAIN_V2,
+        "actor_kind": a.kind, "actor_id": a.id, "actor_label": a.label,
+        "session_id": a.session_id, "scope": a.scope,
+        "action": action, "doc_id": doc_id, "detail": detail_s,
+        "outcome": outcome, "prev_hash": head["hash"] if head else GENESIS,
+    }
+    row["hash"] = hashlib.sha256(_payload(row).encode("utf-8")).hexdigest()
+    lake.append(AUDIT, [row], AUDIT_SCHEMA)
+    return row["hash"]
 
 
 def verify_chain() -> dict[str, Any]:
@@ -326,18 +350,49 @@ def reconcile(storage_mod) -> dict[str, Any]:
 
 # ------------------------------------------------------------------- erasure
 def record_erasure(doc_id: str, filename: str, sha256: str, scope: str,
-                   certificate: str) -> dict[str, Any]:
-    """Certified destruction, proof retained. The document goes; the certificate
-    and the chain entry stay, which is what makes the destruction provable."""
+                   reason: str, objects_removed: int, rows_purged: int,
+                   retain_filename: bool = True) -> dict[str, Any]:
+    """Certified destruction, with the proof retained.
+
+    Erase the personal data, keep the evidence that you erased it. So the content
+    goes and this row stays, carrying a certificate hash over what was destroyed
+    and the chain head at the moment of destruction.
+
+    The certificate binds to the chain head, so it cannot be presented later
+    alongside a rewritten history: the head it names would no longer be reachable.
+
+    `retain_filename=False` stores only a hash of the name, for the case where the
+    file name is itself personal data.
+    """
     a = CURRENT_ACTOR.get()
-    row = {"doc_id": doc_id, "filename": filename, "sha256": sha256,
-           "scope": scope or a.scope, "certificate": certificate,
-           "actor_id": a.id, "actor_label": a.label, "ts": _utcnow()}
-    lake.append(ERASURE, [row], ERASURE_SCHEMA)
-    append("document.erased", doc_id,
-           {"filename": filename, "sha256": sha256, "certificate": certificate},
-           outcome="erased")
-    return row
+    eid = uuid.uuid4().hex
+    shown = filename if retain_filename else "sha256:" + hashlib.sha256(
+        filename.encode("utf-8")).hexdigest()[:32]
+    # One lock around the head read, the certificate and both appends: the
+    # certificate names a head, so nothing may extend the chain in between.
+    with lake.exclusive(AUDIT):
+        head = lake.last(AUDIT)
+        head_hash = head["hash"] if head else GENESIS
+        ts = _utcnow()
+        cert = hashlib.sha256("|".join([
+            eid, doc_id, shown, sha256 or "", str(objects_removed),
+            str(rows_purged), ts, head_hash]).encode("utf-8")).hexdigest()
+        lake.append(ERASURE, [{
+            "erasure_id": eid, "doc_id": doc_id, "filename": shown,
+            "sha256": sha256 or None, "scope": scope, "reason": reason,
+            "requested_by": a.label, "requested_at": ts, "completed_at": ts,
+            "objects_removed": int(objects_removed), "rows_purged": int(rows_purged),
+            "certificate": cert, "chain_head": head_hash}], ERASURE_SCHEMA)
+        _append_locked("document.erased", doc_id,
+                       {"filename": shown, "reason": reason,
+                        "objects_removed": objects_removed,
+                        "rows_purged": rows_purged, "certificate": cert,
+                        "chain_head_at_erasure": head_hash},
+                       outcome="erased")
+    return {"erasure_id": eid, "doc_id": doc_id, "certificate": cert,
+            "chain_head_at_erasure": head_hash, "filename": shown,
+            "objects_removed": objects_removed, "rows_purged": rows_purged,
+            "completed_at": ts}
 
 
 def erasures(limit: int = 200) -> list[dict[str, Any]]:
