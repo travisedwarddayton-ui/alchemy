@@ -80,43 +80,50 @@ The last row is the promise in the first line of this section, and it is the one
 row that says not yet. Say it that way to a prospect: every date you have is in
 one place and findable for the first time, and the watch is what we are building.
 
-### Alchemy is the production version of Sede
+### Alchemy is the production version of Sede, and it is one application
 
-Travis, 2026-09-01: *"Sede graphs become a module for the Alchemy to use. We have
-a 'connect with Cl@ve' and then data comes in. We need to keep the Holded
-connector as well. Alchemy is the production version of Sede."*
+Travis, 2026-09-01: *"This is not a TWO app solution. Alchemy is PFG app PLUS
+sede."*
 
-`sede` already reads the Spanish administration and materialises it: certificate
-login, ingest from AEAT, DEHú, Seguridad Social, DGT, Extranjería and the
-Ajuntament, a Holded connector with agentic login, and an ontology build graph
-whose projectors turn all of it into `:Obligation`, `:Notification` and `:Filing`
-nodes grounded in a 39,733 node tax corpus. Its calendario models fourteen
-modelos with a real recurrence engine.
+One product, one repo, one deployment, one console, one system of record, one MCP
+surface. Sede is not a peer this talks to. **Sede is inside this**, the way MinIO
+is inside it today: a component, with no hostname, no brand and no UI of its own.
+`sede.realtimedata.ai` retires into this app.
 
-The split, and it follows from one fact rather than a preference:
+What Sede brings: FNMT and DNIe certificate login, an mTLS client with OCSP, per
+portal login graphs for AEAT, DEHú, Seguridad Social, DGT, Extranjería and the
+Ajuntament, the Holded connector with its agentic login, and eleven ontology
+projectors that turn all of it into `:Obligation`, `:Notification` and `:Filing`
+nodes grounded in a 39,733 node tax corpus.
 
-    Sede    owns the authenticated session, the portals and the projectors.
-            It READS the state and materialises it as a graph.
-    Alchemy owns the record, the register, the thresholds, the alerts and the
-            governed answer. It KEEPS the clock.
+What this side brings, and what Sede has no equivalent of: quarantine, a policy
+compiled from the company's own written policy and enforced server side, a hash
+chained ledger as the system of record, governed views, and one audited MCP
+surface. **Anything fetched from a portal is a document**, so it lands in
+quarantine, is classified, is policed, and is promoted or refused like any other
+file, and the decision commits to the ledger.
 
-The fact: **Sede's certificate is session only by design**, held in memory while
-the user is signed in and dropped at logout, so nothing in it can run unattended.
-A product whose promise is that you will not miss a date cannot keep its clock
-in there. Alchemy needs no credential to watch a record it already holds.
+**One app, two runtimes inside it.** This side is 7,140 lines of Python; Sede is
+52,473 lines of TypeScript across 202 files, and what lives in that TypeScript is
+certificate handling, OCSP, browser automation and portal login graphs that are
+expensive and already correct. Rewriting them would be a rebuild, and it would put
+a due date engine through a second implementation. So Sede's engine runs as an
+internal container in the same compose, with no published port and no hostname,
+and answers this app on the internal network. The one piece that ports, because
+it is pure data and one pure function with no session or browser in it, is the
+obligation catalog and its recurrence engine, which belongs beside the register.
 
 The connectors are registered in `app/integrations.py` with mode `service` and
-node `sede:agents/...`, which is the honest description: the extractor exists, in
-another service, and the work here is to consume it rather than to write it
-again in a second language.
+node `sede:agents/...`, meaning the extractor already exists in this app's own
+engine and the work is to consume it rather than write it again.
 
-**Two things in that brief are not true yet, and are written down as such.**
-There is no "connect with Cl@ve": what exists is certificate login, and Cl@ve
-appears in Sede only as the redirect it detects when a certificate is rejected.
-And Cl@ve identifies natural persons, so whether it can be the front door for a
-*company* at all is a question to answer against the regulators' documentation
-before anything is built. The full design, the three rejected alternatives, and
-the ordered work list are in `docs/ARCHITECTURE_SEDE_MODULE.md`.
+**Two things in the brief are not true yet, and are written down as such.** There
+is no "connect with Cl@ve": what exists is certificate login, and Cl@ve appears in
+Sede only as the redirect it detects when a certificate is rejected. And Cl@ve
+identifies natural persons, so whether it can be the front door for a *company* at
+all is a question for the regulators' documentation before anything is built. The
+full design and the ordered work list are in
+`docs/ARCHITECTURE_SEDE_MODULE.md`.
 
 ## Run it
 

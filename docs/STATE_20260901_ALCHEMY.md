@@ -64,11 +64,17 @@ Sede is also scoped to **personas**, an individual and their obligations, with a
 hard rule that it must scale to about a thousand of them and that Travis's own
 situation is never the spec. This positioning is about **companies**.
 
-**SETTLED the same day.** Travis: "Sede graphs become a module for the Alchemy
-to use. Alchemy is the production version of Sede." Sede reads the state and
-materialises the graph; Alchemy holds the record and keeps the clock; the Holded
-connector stays in Sede and is consumed, not rewritten. The boundary, the three
-rejected alternatives, the store mapping and the ordered work list are in
+**SETTLED the same day, and then corrected the same day.** Travis first: "Sede
+graphs become a module for the Alchemy to use. Alchemy is the production version
+of Sede." Then, on a draft that had described two products talking to each other:
+**"This is not a TWO app solution. Alchemy is PFG app PLUS sede."**
+
+So: one product, one repo, one deployment, one console, one system of record, one
+MCP surface. Sede is a component inside this app, like MinIO, with no hostname and
+no UI of its own, and `sede.realtimedata.ai` retires into it. One app with two
+runtimes inside it, because 52,473 lines of certificate handling, OCSP and portal
+automation do not get rewritten in Python to satisfy a diagram. Everything it
+fetches goes through this pipeline and commits to this ledger. Full design in
 `docs/ARCHITECTURE_SEDE_MODULE.md`.
 
 ⚠️ Two corrections recorded there rather than carried forward silently: there is

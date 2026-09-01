@@ -126,10 +126,10 @@ SEED: list[tuple[str, ...]] = [
      "extract_chatgpt_usage", "Personal accounts on a public assistant are the usual first finding."),
 
     # ─── Spain. The dates a gestor's engagement does not cover ──────────────
-    # Every row here is read by `sede`, which owns the authenticated session and
-    # the projectors that turn each source into graph nodes. Alchemy consumes
-    # that graph rather than rewriting these extractors in Python. The boundary,
-    # and why it falls there, is in docs/ARCHITECTURE_SEDE_MODULE.md.
+    # Every row here is read by `sede-engine`, this app's own Node component: it
+    # holds the authenticated session and the projectors that turn each source
+    # into graph nodes. One app, two runtimes, one ledger. Nothing here is a
+    # second product. See docs/ARCHITECTURE_SEDE_MODULE.md.
     ("holded", "Holded", "Holded", "Finance", "service", "Agentic login, or an API key",
      "sede:agents/holded",
      "Spanish accounting: invoices, expenses, VAT, chart of accounts and contacts. Sede signs "
