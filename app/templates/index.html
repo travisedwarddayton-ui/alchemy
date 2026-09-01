@@ -1,0 +1,2015 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover lets the page paint under a notch and a home indicator;
+     the safe area is then given back explicitly with env() below, which is the
+     only way to get an edge to edge header that does not hide its own controls.
+     user-scalable is deliberately NOT disabled: pinch zoom is an accessibility
+     feature, and a layout that needs it disabled is a layout that is broken. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#582C83">
+<title>PFG AI Governance</title>
+<style>
+:root{
+  /* PF purple carries the brand; a brighter violet carries interaction. */
+  --brand:#582C83; --brand-soft:#F1EAF8;
+  --accent:#4C2FE0; --accent-hi:#3A1FC0; --accent-soft:#EEEBFD;
+  --bg:#ECECEF; --panel:#FFFFFF; --panel-2:#F7F7FA;
+  --line:#E2E2E9; --line-2:#EDEDF2;
+  --ink:#15151C; --ink-2:#3A3A48; --muted:#6B6B7B;
+  --ok:#137A45; --ok-bg:#E6F6EC;
+  --warn:#8A5A08; --warn-bg:#FDF3E0;
+  --bad:#A8143C; --bad-bg:#FCE9ED;
+  --sans:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --shadow:0 1px 2px rgba(20,20,40,.05), 0 1px 3px rgba(20,20,40,.04);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+
+/* --------------------------------------------------------------- left rail
+   Nine destinations had outgrown a horizontal bar: it wrapped at laptop widths
+   and its order carried no meaning beyond what happened to fit. A rail gives
+   each one a full line and, more usefully, room to group them by what a person
+   came to do: put data in, understand it, govern it. */
+body{display:flex;min-height:100vh}
+header{background:#fff;border-right:1px solid var(--line);width:236px;flex-shrink:0;
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+  overflow-y:auto;z-index:30}
+header .brand{display:flex;align-items:center;gap:11px;flex-shrink:0;
+  padding:19px 16px 17px;border-bottom:1px solid var(--line-2)}
+header .logo{width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;
+  display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.5px;
+  flex-shrink:0}
+header h1{margin:0;font-size:14px;font-weight:800;letter-spacing:.4px;color:var(--ink);
+  text-transform:uppercase;line-height:1.2}
+header .sub{margin:2px 0 0;font-size:10.5px;color:var(--muted);font-weight:500}
+header .spacer{flex:1}
+header > .skip{margin:0;text-align:left;border-top:1px solid var(--line-2);
+  padding:13px 18px !important}
+nav .grp{font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);
+  font-weight:800;padding:15px 12px 6px}
+nav .grp:first-child{padding-top:6px}
+.pill{font-size:11.5px;padding:5px 12px;border-radius:999px;background:var(--panel-2);
+  border:1px solid var(--line);color:var(--muted);font-weight:600;white-space:nowrap}
+.pill.on{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.pill.off{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+
+nav{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:8px 10px 14px;
+  flex:1}
+nav button{background:none;border:none;color:var(--ink-2);padding:9px 12px;font-size:13.5px;
+  font-weight:600;cursor:pointer;font-family:inherit;border-radius:8px;white-space:nowrap;
+  display:flex;align-items:center;gap:10px;text-align:left}
+nav button .ic{width:16px;flex-shrink:0;text-align:center;font-size:13px;opacity:.75}
+nav button.active{color:var(--accent);background:var(--accent-soft);font-weight:700}
+nav button.active .ic{opacity:1}
+
+/* margin-inline:auto is load bearing. With flex:1 and a max-width but no auto
+   margins, main stops growing at 1400px and stays welded to the rail, so a
+   1920px screen gets 284px of dead space on the right and every page reads as
+   left justified. Auto margins centre a flex item in the space it declined. */
+main{flex:1;min-width:0;padding:26px 28px 48px;max-width:1400px;margin-inline:auto}
+section{display:none} section.active{display:block}
+h2{font-size:19px;margin:0 0 4px;font-weight:750;letter-spacing:-.2px}
+.lede{color:var(--muted);margin:0 0 18px;font-size:13.5px;line-height:1.5}
+
+/* -------------------------------------------------------------------- cards */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;
+  margin-bottom:16px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:.13em;
+  color:var(--muted);font-weight:750}
+
+#drop{border:2px dashed #CFCFDB;border-radius:12px;padding:46px 20px;text-align:center;
+  background:var(--panel-2);cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--accent);background:var(--accent-soft)}
+#drop .big{font-size:16px;font-weight:700;margin-bottom:6px;color:var(--ink)}
+#drop .small{color:var(--muted);font-size:12.5px}
+/* There is no drag and drop on a touch screen, so the instruction changes to
+   the one that is true there. Same element, no JS, no device sniffing. */
+#drop .touch{display:none}
+@media (hover:none){ #drop .mouse{display:none} #drop .touch{display:inline} }
+
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+label.fld{display:flex;flex-direction:column;gap:5px;font-size:10.5px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+select,input[type=text],input[type=password],textarea{background:#fff;border:1px solid var(--line);
+  color:var(--ink);border-radius:9px;padding:10px 12px;font-family:inherit;font-size:13.5px}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+textarea{width:100%;min-height:120px;resize:vertical;line-height:1.5}
+
+button.btn{background:var(--accent);color:#fff;border:none;border-radius:9px;padding:10px 18px;
+  font-weight:700;cursor:pointer;font-family:inherit;font-size:13.5px}
+button.btn.ghost{background:#fff;color:var(--accent);border:1px solid #CFC7F5}
+button.btn.sm{padding:6px 12px;font-size:12.5px;border-radius:8px}
+button.btn.xs{padding:3px 9px;font-size:11px;border-radius:6px;font-weight:700}
+
+/* Hover states belong behind a hover query. On a touch screen the browser fakes
+   :hover on tap and then leaves it stuck on the last thing touched, so a tapped
+   row stays highlighted as if it were still selected. */
+@media (hover:hover){
+  nav button:hover{background:var(--panel-2);color:var(--ink)}
+  #drop:hover{border-color:var(--accent);background:var(--accent-soft)}
+  button.btn:hover{background:var(--accent-hi)}
+  button.btn.ghost:hover{background:var(--accent-soft)}
+  button.btn.danger:hover{filter:brightness(.92)}
+  tbody tr:hover td{background:var(--panel-2)}
+  #intro .skip:hover,.skip:hover{background:var(--panel-2);color:var(--ink)}
+}
+/* Touch needs its own "I registered that" signal, since it has no hover. */
+@media (hover:none){
+  button:active,.tbl tbody tr:active td{filter:brightness(.95)}
+  .tbl tbody tr:active td{background:var(--accent-soft)}
+}
+
+/* Badge and its button are ONE cell. Spaced apart they read as two columns, and
+   the second one looks like it lost its header. */
+.access{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+button.btn.danger{background:var(--bad);color:#fff}
+
+/* ------------------------------------------------------------------- tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.1em;font-weight:750;padding:0 12px 10px 0;border-bottom:1px solid var(--line)}
+td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line-2);vertical-align:middle;
+  color:var(--ink-2)}
+td b{color:var(--ink);font-weight:650}
+
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font-size:10.5px;font-weight:750;
+  letter-spacing:.03em;text-transform:uppercase}
+.b-public{background:var(--ok-bg);color:var(--ok)}
+.b-internal{background:#E9EEFB;color:#2A4FA8}
+.b-confidential{background:var(--warn-bg);color:var(--warn)}
+.b-personal{background:var(--bad-bg);color:var(--bad)}
+.b-special_category{background:#F7DCE4;color:#8A0F30}
+.b-ready{background:var(--ok-bg);color:var(--ok)}
+.b-held{background:var(--warn-bg);color:var(--warn)}
+.b-denied{background:var(--bad-bg);color:var(--bad)}
+.b-failed{background:#FBE7E7;color:#9B2020}
+.b-processing,.b-quarantined{background:var(--accent-soft);color:var(--accent)}
+.b-included{background:var(--ok-bg);color:var(--ok)}
+.b-excluded{background:var(--bad-bg);color:var(--bad)}
+.b-block{background:var(--bad-bg);color:var(--bad)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-mode-direct{background:var(--ok-bg);color:var(--ok)}
+.b-mode-api{background:#E9EEFB;color:#2A4FA8}
+.b-mode-on_premise{background:var(--warn-bg);color:var(--warn)}
+.b-mode-upload{background:var(--accent-soft);color:var(--accent)}
+
+/* --------------------------------------------------------------------- stat */
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat > div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:15px 17px}
+.stat .n{font-size:27px;font-weight:800;color:var(--accent);line-height:1;letter-spacing:-.5px}
+.stat .l{font-size:11px;color:var(--muted);margin-top:6px;text-transform:uppercase;
+  letter-spacing:.08em;font-weight:650}
+
+/* -------------------------------------------------------------------- rules */
+.rule{border:1px solid var(--line);border-radius:11px;padding:16px 18px;margin-bottom:11px;
+  background:#fff;box-shadow:var(--shadow)}
+.rule.on{border-left:4px solid var(--accent)}
+.rule.off{border-left:4px solid #D6D6E0;background:var(--panel-2)}
+.rule .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rule .nm{font-weight:750;font-size:14px;color:var(--ink)}
+.rule .desc{color:var(--ink-2);margin:8px 0;font-size:13px;line-height:1.55}
+.rule code,code{background:var(--panel-2);border:1px solid var(--line);padding:2px 7px;
+  border-radius:6px;font-size:11.5px;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
+.rule .when{font-size:11.5px;color:var(--muted);margin-top:8px;font-family:ui-monospace,Menlo,monospace}
+.switch{margin-left:auto;display:flex;align-items:center;gap:10px}
+
+.log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;background:var(--panel-2);
+  border:1px solid var(--line);border-radius:9px;padding:13px;max-height:340px;overflow:auto;
+  white-space:pre-wrap;color:var(--ink-2);line-height:1.6}
+.muted{color:var(--muted)}
+.right{text-align:right}
+.chain{padding:11px 14px;border-radius:9px;font-size:13px;font-weight:700}
+.chain.ok{background:var(--ok-bg);color:var(--ok)}
+.chain.bad{background:var(--bad-bg);color:var(--bad)}
+#toast{position:fixed;right:22px;bottom:22px;background:#fff;border:1px solid var(--line);
+  border-left:4px solid var(--accent);color:var(--ink);padding:14px 18px;border-radius:10px;
+  display:none;z-index:99;max-width:390px;font-size:13.5px;box-shadow:0 8px 24px rgba(20,20,40,.12)}
+.tag{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);
+  font-weight:750;display:block;margin-top:3px}
+
+/* ==================================================================== INTRO
+   The first thing a new visitor sees. Three steps, because the product is
+   genuinely three steps, and a governance layer that needs explaining in prose
+   before it can be used has already lost the room. */
+#intro{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;
+  flex-direction:column;overflow-y:auto}
+#intro.on{display:flex}
+body.locked{overflow:hidden}
+
+#intro .bar{display:flex;align-items:center;gap:12px;padding:20px 28px;flex-shrink:0}
+#intro .bar .logo{width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;
+  display:grid;place-items:center;font-weight:800;font-size:14px}
+#intro .bar h1{margin:0;font-size:15px;font-weight:800;letter-spacing:.4px;text-transform:uppercase}
+#intro .bar .sub{margin:1px 0 0;font-size:11px;color:var(--muted);font-weight:500}
+#intro .bar .sp{flex:1}
+#intro .skip{background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;
+  font-family:inherit;font-weight:600;padding:8px 12px;border-radius:8px}
+
+#intro .stage{flex:1;display:grid;place-items:center;padding:8px 28px 28px}
+#intro .slide{display:none;width:100%;max-width:880px;text-align:center;
+  animation:rise .38s cubic-bezier(.2,.7,.3,1)}
+#intro .slide.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+#intro .step{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;font-weight:750;
+  color:var(--accent);margin:0 0 10px}
+#intro h2{font-size:34px;line-height:1.12;font-weight:800;letter-spacing:-.8px;margin:0 0 12px}
+#intro .say{font-size:15.5px;line-height:1.55;color:var(--ink-2);margin:0 auto 26px;max-width:60ch}
+#intro .say b{color:var(--ink);font-weight:700}
+
+.viz{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;
+  box-shadow:0 4px 20px rgba(20,20,40,.06);text-align:left}
+
+/* step 1: arrival */
+.dropmock{border:2px dashed #CFCFDB;border-radius:12px;padding:30px 20px;text-align:center;
+  background:var(--panel-2)}
+.dropmock .big{font-size:16px;font-weight:750;color:var(--ink)}
+.dropmock .small{font-size:12.5px;color:var(--muted);margin-top:6px;
+  max-width:52ch;margin-left:auto;margin-right:auto;line-height:1.5}
+.fchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.fchip{font-size:11px;font-weight:750;padding:5px 11px;border-radius:7px;letter-spacing:.04em;
+  background:var(--accent-soft);color:var(--accent)}
+.qbar{display:flex;align-items:center;gap:10px;margin-top:16px;padding:11px 14px;
+  background:var(--warn-bg);border-radius:9px;font-size:12.5px;color:var(--warn);font-weight:650}
+
+/* step 2: the pipeline */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.fstep{flex:1;min-width:150px;padding:14px 15px;border:1px solid var(--line);border-radius:11px;
+  background:var(--panel-2)}
+.fstep .n{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+  font-weight:750;margin-bottom:6px}
+.fstep .t{font-size:13.5px;font-weight:750;color:var(--ink);margin-bottom:6px}
+.fstep .d{font-size:11.5px;color:var(--muted);line-height:1.45}
+.farrow{display:grid;place-items:center;color:#C4C4D2;font-size:19px;padding:0 9px;flex-shrink:0}
+.outcomes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.oc{border-radius:11px;padding:13px 15px;border:1px solid transparent}
+.oc.good{background:var(--ok-bg)} .oc.bad{background:var(--bad-bg)}
+.oc .h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-bottom:5px}
+.oc.good .h{color:var(--ok)} .oc.bad .h{color:var(--bad)}
+.oc .d{font-size:12px;line-height:1.5;color:var(--ink-2)}
+
+/* step 3: the assistant */
+.chat{background:var(--panel-2);border-radius:12px;padding:18px}
+.bub{max-width:76%;padding:11px 15px;border-radius:13px;font-size:13.5px;line-height:1.5}
+.bub.you{margin-left:auto;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
+.bub.it{background:#fff;border:1px solid var(--line);color:var(--ink-2);margin-top:11px;
+  border-bottom-left-radius:5px;max-width:88%}
+.bub.it b{color:var(--ink)}
+.prov{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.prov span{font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:6px;
+  background:#fff;border:1px solid var(--line);color:var(--muted)}
+.prov span.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.prov span.no{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+
+#intro .foot{display:flex;align-items:center;justify-content:center;gap:18px;
+  padding:0 28px 30px;flex-shrink:0}
+#intro .dots{display:flex;gap:7px}
+#intro .dot{width:8px;height:8px;border-radius:50%;background:#CFCFDB;border:none;padding:0;
+  cursor:pointer;transition:.2s}
+#intro .dot.on{background:var(--accent);width:24px;border-radius:4px}
+
+/* ================================================================== MOBILE
+   The desktop layout has a hard floor of 849 CSS pixels: a single row header
+   whose navigation alone is 492px, and two tables of 748px and 770px. Below
+   that floor the page does not degrade, it simply hangs off the right of the
+   screen, and on a 320px phone 62% of it is unreachable without scrolling
+   sideways. Measured, not estimated: tests/test_mobile_layout.py.
+
+   The breakpoint is 880px rather than a round 768, because 880 is the first
+   width at which the desktop header genuinely fits. Choosing the breakpoint
+   from the measurement rather than from a list of device sizes is the whole
+   trick: it means a tablet in portrait gets the layout that fits it, and
+   nothing is tuned to a specific handset.
+
+   Three rules shape everything below.
+
+   1. NOTHING IS ALLOWED TO BE WIDER THAN THE SCREEN. Not `overflow-x:hidden`
+      on the body, which hides the symptom, silently clips content and breaks
+      position:sticky. The wide things are made narrow instead.
+   2. ANYTHING A THUMB MUST HIT IS AT LEAST 44px. Apple HIG says 44pt, Material
+      says 48dp, and the current buttons are 20px.
+   3. THE INFORMATION ARCHITECTURE CHANGES, NOT JUST THE WIDTH. A nine column
+      table is not a narrow nine column table on a phone. It is a list, and the
+      row you tap is the record. That is why the tables become cards rather
+      than a box you scroll sideways.
+   ====================================================================== */
+@media (max-width:880px){
+
+  /* --- header: one row becomes two --------------------------------------
+     Row one is the masthead, row two is the tab strip. The strip scrolls
+     horizontally on purpose: five labels cannot fit 320px, and the honest
+     alternatives are worse. A hamburger would hide the five things this
+     product does behind a tap, on the one screen whose job is to show them.
+     Truncated labels would make "Policies & Rules" and "Integrations" guesses.
+     A cut off fourth tab is a standard, self explanatory affordance, and
+     showTab() scrolls the active one into view so a deep link never lands on
+     a strip that appears to have no selection. */
+  /* The rail unwinds back into a top bar. A 236px column on a 390px screen
+     leaves no page, and a phone has vertical room to spare, which is the one
+     thing the rail was buying. */
+  body{display:block}
+  header{position:static;width:auto;height:auto;max-height:none;overflow:visible;
+    flex-direction:row;border-right:none;border-bottom:1px solid var(--line);
+    padding:0;gap:0;flex-wrap:wrap;align-items:center;
+    padding-top:env(safe-area-inset-top)}
+  header .brand{order:1;padding:9px 0 9px max(14px,env(safe-area-inset-left));gap:9px;
+    border-bottom:none}
+  header .logo{width:32px;height:32px;border-radius:8px;font-size:13px}
+  header h1{font-size:14px}
+  header .spacer{order:2;flex:1}
+  header > .skip{order:3;margin-right:max(6px,env(safe-area-inset-right));
+    min-height:44px;display:flex;align-items:center;border-top:none;
+    padding:0 11px !important}
+
+  nav{order:4;flex:0 0 100%;width:100%;border-top:1px solid var(--line-2);
+    flex-direction:row;align-items:center;
+    overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;scrollbar-width:none;gap:0;
+    padding:0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left))}
+  nav::-webkit-scrollbar{display:none}
+  /* The group headings are a rail affordance. In a horizontal strip they would
+     be three more things to scroll past on the way to the tab you wanted. */
+  nav .grp{display:none}
+  nav button .ic{display:none}
+  nav button{flex:0 0 auto;min-height:44px;display:flex;align-items:center;
+    padding:0 13px;border-radius:0;scroll-snap-align:center;font-size:13.5px}
+  /* A pill inside a scrolling strip reads as a floating chip. An underline is
+     anchored to the strip and survives being half scrolled off. */
+  nav button.active{background:none;box-shadow:inset 0 -3px 0 var(--accent)}
+
+  /* --- page frame ------------------------------------------------------- */
+  main{padding:16px max(13px,env(safe-area-inset-right)) 44px max(13px,env(safe-area-inset-left))}
+  .card{padding:14px;margin-bottom:12px}
+  h2{font-size:18.5px}
+  .lede{font-size:13px;margin-bottom:14px}
+  /* The sticky header would otherwise cover whatever scrollIntoView lands on. */
+  #docdetail,section{scroll-margin-top:102px}
+
+  .stat{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:9px}
+  .stat > div{padding:12px 13px}
+  .stat .n{font-size:21px;white-space:nowrap}
+  .stat .l{font-size:10px}
+
+  /* --- controls --------------------------------------------------------
+     16px is not a taste decision. Below it, iOS Safari zooms the page when the
+     control takes focus and does not zoom back out, which re-creates the
+     horizontal overflow this whole block exists to remove. */
+  select,input[type=text],input[type=password],textarea{font-size:16px;padding:11px 12px}
+  label.fld{width:100%}
+  label.fld select,label.fld input{width:100%}
+  button.btn{min-height:44px;padding:10px 16px}
+  button.btn.sm{min-height:40px;padding:8px 14px;font-size:13px}
+  button.btn.xs{min-height:40px;padding:8px 13px;font-size:12px;border-radius:8px}
+
+  #drop{padding:30px 14px}
+  #drop .big{font-size:15px}
+  .log{font-size:11px;padding:11px;max-height:300px}
+  /* loadAudit() emits the unpadded record at this width, so wrapping is now
+     safe: it only ever folds a long detail string, never a column. */
+  #auditlog{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+
+  #toast{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
+    max-width:none}
+
+  /* --- tables become cards ---------------------------------------------
+     One DOM for both layouts. Every cell carries data-k, and the mobile rules
+     place cells by meaning rather than by column, so there is no second set of
+     markup to keep in step with the first.
+
+     The line break between the badge line and the meta line is a zero height
+     full width flex item injected as tr::before and positioned with `order`.
+     Flexbox has no other way to force a wrap at a chosen point, and the
+     alternative, a grid, would force the meta line to share column widths with
+     the badge line and misalign both. */
+  .tbl thead{display:none}
+  .tbl,.tbl tbody{display:block;width:100%}
+  .tbl tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:7px 8px;
+    border:1px solid var(--line);border-radius:11px;background:#fff;
+    padding:13px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .tbl tbody tr::before{content:"";order:5;flex:0 0 100%;height:0}
+  .tbl tbody td{display:inline-flex;align-items:center;flex:0 0 auto;
+    padding:0;border:none;text-align:left}
+  .tbl tbody td:empty{display:none}
+  .tbl tbody td[colspan]{flex:0 0 100%;color:var(--muted)}
+
+  /* line 1: what this row is */
+  .tbl td[data-k=file],.tbl td[data-k=system]{order:0;flex:0 0 100%;display:block;
+    font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
+  .tbl td[data-k=file] b,.tbl td[data-k=system] b{font-weight:700}
+
+  /* line 2: the governance state, and the one control that changes it */
+  .tbl td[data-k=status]{order:1}
+  .tbl td[data-k=route]{order:1}
+  .tbl td[data-k=sensitivity]{order:2}
+  .tbl td[data-k=intstatus]{order:2}
+  .tbl td[data-k=pii]{order:3}
+  .tbl td[data-k=pii]::before{content:"PII";font-size:9.5px;letter-spacing:.1em;
+    font-weight:750;color:var(--muted);margin-right:5px}
+  /* "PII no" is true of almost every document, so on a phone it is thirteen
+     repetitions of a non-event crowding out the one row where it matters. The
+     absence of the marker is the answer; the badge is kept for the positive
+     case. The desktop column is untouched, where a column of "no" is the point. */
+  .tbl td[data-k=pii]:has(.muted){display:none}
+  .tbl td[data-k=access],.tbl td[data-k=action]{order:4;margin-left:auto}
+
+  /* line 3: everything a phone can afford to demote. Tapping the row opens the
+     detail panel, which carries the full record, so this line is a summary and
+     not a truncation of one. */
+  .tbl td[data-k=type]{order:6}
+  .tbl td[data-k=brand]{order:7}
+  .tbl td[data-k=category]{order:8}
+  .tbl td[data-k=vendor]{order:6}
+  .tbl td[data-k=intcategory]{order:7}
+  .tbl td[data-k=auth]{order:8}
+  .tbl td[data-k=node]{order:9}
+  .tbl td[data-k=size]{order:10;margin-left:auto}
+  .tbl td[data-k=type],.tbl td[data-k=brand],.tbl td[data-k=category],
+  .tbl td[data-k=vendor],.tbl td[data-k=intcategory],.tbl td[data-k=auth],
+  .tbl td[data-k=node],.tbl td[data-k=size]{
+    font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+  .tbl td[data-k=brand]::before,.tbl td[data-k=category]::before,
+  .tbl td[data-k=intcategory]::before,.tbl td[data-k=auth]::before,
+  .tbl td[data-k=node]::before{content:"·";margin-right:8px;color:#C4C4D2}
+
+  /* --- rules, detail, policy editor ------------------------------------- */
+  .rule{padding:14px}
+  .rule .top{gap:8px}
+  .switch{margin-left:0;flex:0 0 100%;justify-content:space-between}
+  .rule .when{overflow-wrap:anywhere}
+  #docbody{overflow-wrap:anywhere}
+
+  /* --- the tour --------------------------------------------------------
+     100dvh, not 100vh: on a phone 100vh is the tall viewport measured with the
+     browser chrome retracted, so the Back/Next row sits underneath the toolbar
+     until the user scrolls. dvh is the viewport that is actually visible. */
+  #intro{height:100dvh}
+  /* A slide is about twice the height of a phone, and #intro is the scroller,
+     so Back/Next and Skip were pushed below the fold: the tour's own controls
+     were only reachable by scrolling past the thing they control. Both bars
+     stick to the edges of the overlay instead. */
+  #intro .bar{padding:calc(12px + env(safe-area-inset-top)) 14px 12px;
+    position:sticky;top:0;z-index:2;background:var(--bg)}
+  #intro .bar .logo{width:31px;height:31px;font-size:12.5px}
+  #intro .bar h1{font-size:13.5px}
+  #intro .skip{min-height:44px;font-size:12.5px;padding:8px 10px}
+  #intro .stage{place-items:start center;padding:4px 14px 20px}
+  #intro h2{font-size:25px;letter-spacing:-.4px}
+  #intro .say{font-size:14.5px;margin-bottom:20px}
+  .viz{padding:15px;border-radius:13px}
+  .dropmock{padding:22px 14px}
+  .fchips{gap:6px}
+  .outcomes{grid-template-columns:1fr}
+  /* Stacked, not squeezed: three 150px minimums plus two arrows cannot sit
+     side by side on a phone, and a pipeline is just as legible top to bottom. */
+  .flow{flex-direction:column}
+  .fstep{min-width:0;width:100%}
+  .farrow{transform:rotate(90deg);padding:5px 0}
+  .bub{max-width:92%}
+  .bub.it{max-width:97%}
+  #intro .foot{padding:12px 14px calc(14px + env(safe-area-inset-bottom));
+    justify-content:space-between;gap:10px;
+    position:sticky;bottom:0;z-index:2;background:var(--bg);
+    border-top:1px solid var(--line-2)}
+  #intro .foot .btn{min-height:44px}
+  /* The dot itself stays 9px; its hit area becomes 44px. Enlarging the visible
+     dot to meet the tap rule would turn a progress indicator into five buttons. */
+  #intro .dots{gap:0}
+  #intro .dot,#intro .dot.on{width:44px;height:44px;background:none;border-radius:0;
+    display:grid;place-items:center}
+  #intro .dot::before{content:"";width:9px;height:9px;border-radius:50%;
+    background:#CFCFDB;transition:.2s}
+  #intro .dot.on::before{background:var(--accent);width:24px;border-radius:4px}
+}
+
+/* Narrow phones and phones with display zoom on. The subtitle is the first
+   thing to go: the logo and the word mark already say where you are. */
+#intro .skip .narrow{display:none}
+
+@media (max-width:460px){
+  #intro .bar .sub{display:none}
+  #intro .bar h1{white-space:nowrap}
+  #intro .skip .wide{display:none}
+  #intro .skip .narrow{display:inline}
+}
+
+@media (max-width:400px){
+  header .sub{display:none}
+  header h1{white-space:nowrap}
+  header > .skip{font-size:11.5px;padding:7px 8px}
+  main{padding-top:14px}
+  #intro h2{font-size:22px}
+  #intro .say{font-size:14px}
+  .stat{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+}
+
+/* Landscape on a phone: almost no height, so the sticky header has to stop
+   eating a third of it. */
+@media (max-width:900px) and (max-height:460px) and (orientation:landscape){
+  header .brand{padding-top:5px;padding-bottom:5px}
+  header .logo{width:26px;height:26px}
+  header .sub{display:none}
+  nav button{min-height:40px}
+  #intro .bar{padding-top:8px;padding-bottom:8px}
+  #intro .stage{padding-top:0}
+  #intro h2{font-size:20px;margin-bottom:8px}
+  #intro .say{margin-bottom:14px}
+}
+/* ------------------------------------------------------------ connect claude */
+.cstat{padding:11px 14px;border-radius:9px;font-size:13px;margin-bottom:13px;line-height:1.5}
+.cstat.ok{background:var(--ok-bg);color:var(--ok)}
+.cstat.ok b{color:var(--ok)}
+.cstat.wait{background:var(--panel-2);color:var(--muted);display:flex;align-items:center;gap:9px}
+.cstat.warn{background:var(--warn-bg);color:var(--warn)}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid #CFCFDB;
+  border-top-color:var(--accent);animation:sp .8s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+.urlbox{display:flex;align-items:center;gap:10px;background:var(--panel-2);
+  border:1px solid var(--line);border-radius:9px;padding:9px 9px 9px 13px;flex-wrap:wrap}
+.urlbox code{flex:1;background:none;border:none;padding:0;font-size:13px;color:var(--ink);
+  word-break:break-all}
+.csteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.cstep{display:flex;gap:11px;align-items:flex-start}
+.cn{width:23px;height:23px;border-radius:50%;background:var(--accent);color:#fff;flex-shrink:0;
+  display:grid;place-items:center;font-size:11.5px;font-weight:800}
+.ct{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:3px}
+.cb{font-size:12px;color:var(--muted);line-height:1.5}
+kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+  padding:1px 7px;font-size:12px;font-family:inherit;font-weight:700;color:var(--ink)}
+.cmore{margin-top:15px} .cmore summary{cursor:pointer;font-size:12.5px;color:var(--accent);font-weight:650}
+.cclients{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2);
+  font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* ================================================================== PREVIEW
+   Mock-up surfaces. Badged, tinted and non interactive on purpose: a mock that
+   passes for working software is how a demo becomes a promise nobody made. */
+.pv{position:relative;border:1px solid var(--line);border-left:3px solid #C9BEF0;
+  background:#FBFAFF}
+.pvb{display:inline-block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+  font-weight:800;color:#fff;background:var(--accent);padding:3px 9px;border-radius:5px;
+  vertical-align:middle;margin-left:9px}
+.pvb.soon{background:#8A5A08}
+.pvnote{font-size:11.5px;color:var(--muted);font-style:italic;margin-top:9px;
+  padding-top:9px;border-top:1px dashed var(--line)}
+.gapref{font-size:10px;color:var(--accent);font-weight:750;letter-spacing:.06em}
+
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kv div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kv .n{font-size:22px;font-weight:800;color:var(--accent);line-height:1}
+.kv .l{font-size:10.5px;color:var(--muted);margin-top:5px;text-transform:uppercase;
+  letter-spacing:.07em;font-weight:650}
+
+.bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.ok i{background:var(--ok)} .bar.warn i{background:var(--warn)} .bar.bad i{background:var(--bad)}
+.fresh{font-size:11px;font-weight:700}
+.fresh.ok{color:var(--ok)} .fresh.warn{color:var(--warn)} .fresh.bad{color:var(--bad)}
+.chip{display:inline-block;font-size:10px;font-weight:750;padding:2px 8px;border-radius:5px;
+  background:var(--panel-2);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+th.pvcol,td.pvcol{background:#FAF9FE}
+th.pvcol{color:var(--accent)}
+.chip.doc{background:#E9EEFB;color:#2A4FA8} .chip.txn{background:#F1EAF8;color:var(--brand)}
+/* =================================================================== LINEAGE
+   Drawn at natural size and panned, rather than scaled to fit. Seven stages of
+   card sized nodes do not fit a laptop, and shrinking them to fit is how a
+   lineage diagram becomes decoration: the labels go first, and a node you
+   cannot read is a node you cannot audit. */
+#lin{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;
+  padding:10px;overflow-x:auto;overscroll-behavior-x:contain}
+#lin svg{display:block;margin-inline:auto}
+.lncount{font-size:12px;color:var(--muted);font-weight:600;margin:0 0 10px}
+.lncount b{color:var(--ink-2);font-weight:700}
+/* A hard right edge on a scrolling diagram reads as the end of the diagram.
+   The fade says there is more, and it is removed once there is not. */
+.linscroll{position:relative}
+.linscroll.more::after{content:'';position:absolute;top:1px;right:1px;bottom:1px;
+  width:52px;border-radius:0 12px 12px 0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,0),#fff 75%)}
+.lnpan{font-style:italic}
+/* A dashed container is how a catalogue shows "these belong together" without
+   claiming they are one thing. */
+.ln-grp{fill:#FCFCFE;stroke:#CFC9E6;stroke-width:1.3;stroke-dasharray:5 4}
+.ln-gchip{fill:#fff}
+.ln-glab{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+  fill:var(--accent);font-weight:800}
+.ln-gn{font-size:9.5px;fill:var(--muted);font-weight:650;letter-spacing:0}
+.ln-card{fill:#fff;stroke:#E4E2EE;stroke-width:1.2}
+.ln-node:hover .ln-card{stroke:var(--accent)}
+.ln-node{cursor:default}
+.ln-node .nlab{font-size:12.5px;font-weight:750;fill:var(--ink)}
+.ln-node .nsub{font-size:10.5px;fill:var(--muted);font-weight:600}
+.ln-node .nnum{font-size:11.5px;font-weight:800}
+.ln-node .nico{font-size:14px;font-weight:700;text-anchor:middle}
+.ln-junc{fill:#fff;stroke:#B9B3D4;stroke-width:1.3}
+.ln-juncb{stroke:#8F86C9;stroke-width:1.4}
+.ln-edge{fill:none;stroke-width:1.5}
+.ln-elab{font-size:9px;fill:var(--muted);font-weight:650}
+.ln-flow{stroke:#C7C4DA} .ln-branch{stroke:#8F86C9;stroke-dasharray:4 3}
+.ln-deny{stroke:var(--bad)} .ln-hold{stroke:var(--warn)} .ln-ok{stroke:var(--ok)}
+.ln-evidence{stroke:#B9A6E8;stroke-dasharray:2 4}
+.ln-planned{stroke:#D8D5E4;stroke-dasharray:2 5}
+.lnkey{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:var(--muted)}
+.lnkey span{display:flex;align-items:center;gap:6px}
+.lnkey i{width:20px;height:0;border-top:2px solid;display:inline-block}
+</style>
+</head>
+<body>
+
+<!-- ======================================================================
+     INTRO. Shown once on a first visit, replayable from the header. Deep
+     links skip it: someone arriving at #documents already knows the way.
+     ================================================================== -->
+<div id="intro">
+  <div class="bar">
+    <div class="logo">PF</div>
+    <div>
+      <h1>Planet Fitness</h1>
+      <p class="sub">AI Governance Layer</p>
+    </div>
+    <div class="sp"></div>
+    <!-- The long label is the friendlier one and it fits on a laptop. On a
+         narrow phone it wrapped to two lines beside a two line word mark and
+         turned the masthead into a paragraph, so the short label takes over.
+         Two spans, one CSS rule, no device sniffing. -->
+    <button class="skip" onclick="closeIntro()"><span class="wide">Skip and start
+      using it</span><span class="narrow">Skip</span></button>
+  </div>
+
+  <div class="stage">
+
+    <!-- 1 ------------------------------------------------------------- -->
+    <div class="slide on" data-i="0">
+      <p class="step">Step 1 of 3</p>
+      <h2>Bring what you already have</h2>
+      <p class="say">Documents, spreadsheets, decks, recordings. Nothing is trusted
+        on arrival: every file lands in <b>quarantine</b>, where no question can
+        reach it, whatever it turns out to contain.</p>
+      <div class="viz">
+        <div class="dropmock">
+          <div class="big">Drop files here, or click to choose</div>
+          <div class="small">Video is split into keyframes and its audio transcribed,
+            because a raw recording cannot be checked for personal data and a
+            transcript can</div>
+          <div class="fchips">
+            <span class="fchip">PDF</span><span class="fchip">Word</span>
+            <span class="fchip">PowerPoint</span><span class="fchip">Excel</span>
+            <span class="fchip">Text</span><span class="fchip">Images</span>
+            <span class="fchip">Video</span><span class="fchip">Audio</span>
+          </div>
+        </div>
+        <div class="qbar">Held in quarantine. Not queryable, not indexed, not reachable by any assistant.</div>
+      </div>
+    </div>
+
+    <!-- 2 ------------------------------------------------------------- -->
+    <div class="slide" data-i="1">
+      <p class="step">Step 2 of 3</p>
+      <h2>It sorts itself out, under your rules</h2>
+      <p class="say">A model running <b>on your own hardware</b> reads each file and
+        labels it. Then your policy, written in your own words, decides what
+        happens. The model proposes; a person switches the rule on; a
+        deterministic engine enforces it.</p>
+      <div class="viz">
+        <div class="flow">
+          <div class="fstep">
+            <div class="n">Read</div><div class="t">Classify</div>
+            <div class="d">Sensitivity, personal data, business category, entities. Locally, never sent out.</div>
+          </div>
+          <div class="farrow">&#8594;</div>
+          <div class="fstep">
+            <div class="n">Decide</div><div class="t">Your policy</div>
+            <div class="d">Your Charte IA compiled into rules you can read and switch on.</div>
+          </div>
+          <div class="farrow">&#8594;</div>
+          <div class="fstep">
+            <div class="n">Act</div><div class="t">Promote or refuse</div>
+            <div class="d">The only route out of quarantine runs through both steps above.</div>
+          </div>
+        </div>
+        <div class="outcomes">
+          <div class="oc good"><div class="h">Approved</div>
+            <div class="d">Becomes queryable, and carries its classification with it.</div></div>
+          <div class="oc bad"><div class="h">Refused</div>
+            <div class="d">The medical record never lands. Object deleted, text purged, and the refusal itself recorded.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 ------------------------------------------------------------- -->
+    <div class="slide" data-i="2">
+      <p class="step">Step 3 of 3</p>
+      <h2>Ask it anything, from Claude</h2>
+      <p class="say">No migration and no new application. Your team asks in the
+        window they already use, and the answer comes from approved sources only.
+        <b>Every call is recorded before it is answered.</b></p>
+      <div class="viz">
+        <div class="chat">
+          <div class="bub you">What do our audits say about ungoverned AI use?</div>
+          <div class="bub it">Five directorates raise it. The Audit Pareto ranks
+            <b>Usage IA non gouverne</b> as one of five transversal irritants, and the
+            RAF audit independently asks for a complete audit journal.
+            <br><br>One document was withheld: a medical record refused at ingest by
+            your own PHI rule.</div>
+          <div class="prov">
+            <span class="ok" id="iv-ok">documents reachable</span>
+            <span class="no" id="iv-no">refused by your policy</span>
+            <span id="iv-chain">call recorded, chain intact</span>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:22px">
+        <button class="btn" onclick="closeIntro('upload')">Upload your first file</button>
+        <button class="btn ghost" onclick="closeIntro('documents')">See the corpus</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="foot">
+    <button class="btn ghost" id="iprev" onclick="introGo(-1)">Back</button>
+    <div class="dots" id="idots"></div>
+    <button class="btn" id="inext" onclick="introGo(1)">Next</button>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="logo">PF</div>
+    <div>
+      <h1>Planet Fitness</h1>
+      <p class="sub">AI Governance Layer</p>
+    </div>
+  </div>
+  <!-- Grouped by what a person came to do, not by what fit on one line. The
+       three headings are the product in order: get data in, understand it,
+       govern it. A visitor who reads only the headings still knows the shape. -->
+  <nav>
+    <div class="grp">Data</div>
+    <button class="active" data-tab="upload"><span class="ic">&#8593;</span>Upload</button>
+    <button data-tab="documents"><span class="ic">&#9636;</span>Documents</button>
+    <button data-tab="integrations"><span class="ic">&#8644;</span>Integrations</button>
+
+    <div class="grp">Understand</div>
+    <button data-tab="lineage"><span class="ic">&#8916;</span>Lineage</button>
+    <button data-tab="semantic"><span class="ic">&#9672;</span>Semantic</button>
+    <button data-tab="quality"><span class="ic">&#10003;</span>Quality</button>
+
+    <div class="grp">Govern</div>
+    <button data-tab="policies"><span class="ic">&#9878;</span>Policies &amp; Rules</button>
+    <button data-tab="access"><span class="ic">&#8856;</span>Access</button>
+    <button data-tab="audit"><span class="ic">&#9776;</span>Audit</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="skip" style="background:none;border:none;color:var(--muted);font-size:12.5px;
+    cursor:pointer;font-family:inherit;font-weight:600;padding:7px 11px;border-radius:8px"
+    onclick="openIntro()">How it works</button>
+</header>
+
+<main>
+
+<!-- ------------------------------------------------------------------ UPLOAD -->
+<section id="upload" class="active">
+  <h2>Upload media for governed query</h2>
+  <p class="lede">Any format. Everything lands in quarantine, is classified locally, and is only made
+     queryable after it passes your policy rules.</p>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:14px">
+      <label class="fld">Brand
+        <select id="brand">
+          {% for b in brands %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div id="drop">
+      <div class="big"><span class="mouse">Drop files here, or click to choose</span><span
+        class="touch">Tap to choose files</span></div>
+      <div class="small">PDF, Word, PowerPoint, Excel, text, images, video, audio</div>
+      <input type="file" id="file" multiple hidden>
+    </div>
+  </div>
+
+  <div class="card"><h3>Pipeline</h3><div id="joblog" class="log">Waiting for a file.</div></div>
+</section>
+
+<!-- --------------------------------------------------------------- DOCUMENTS -->
+<section id="documents">
+  <h2>Governed corpus</h2>
+  <p class="lede">Only documents with status <b>ready</b> are reachable by Claude through MCP.
+     Use <b>Access</b> to withhold a single file by hand. Excluding overrides the policy
+     engine; including only clears the exclusion, it never overrides a policy decision.</p>
+  <div class="card"><h3>Overview</h3><div id="stats" class="stat"></div></div>
+  <div class="card">
+    <h3>Documents</h3>
+    <table class="tbl"><thead><tr>
+      <th>File</th><th>Type</th><th>Brand</th><th>Status</th><th>Access</th>
+      <th>Sensitivity</th><th>Category</th><th>PII</th><th class="right">Size</th>
+    </tr></thead><tbody id="docs"></tbody></table>
+  </div>
+  <div class="card" id="docdetail" style="display:none"><h3>Detail</h3><div id="docbody"></div></div>
+</section>
+
+<!-- ---------------------------------------------------------------- POLICIES -->
+<section id="policies">
+  <h2>Policies and compiled rules</h2>
+  <p class="lede">Upload your policy. The system reads it and proposes enforceable rules.
+     <b>Nothing enforces until you switch it on.</b></p>
+
+  <!-- min-width:min(320px,100%) rather than a flat 320px. A flat minimum is
+       wider than a 320px phone once the page padding is taken off, so the card
+       itself became the thing hanging off the screen. -->
+  <div class="row" style="align-items:stretch;gap:16px">
+    <div class="card" style="flex:1;min-width:min(320px,100%)">
+      <h3>Write a policy</h3>
+      <input type="text" id="ptname" placeholder="Policy name, e.g. Charte IA" style="width:100%;margin-bottom:9px">
+      <textarea id="pttext" placeholder="e.g. No PHI or health data of any kind may be uploaded or processed. Trainee records must never be returned as raw text. Payroll documents are restricted to Finance."></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="ptgo">Compile to rules</button></div>
+    </div>
+    <div class="card" style="flex:1;min-width:min(320px,100%)">
+      <h3>Or upload a policy document</h3>
+      <p class="muted" style="font-size:12.5px">A Charte IA, a GDPR note, a Qualiopi requirement.
+         PDF, Word, PowerPoint or text.</p>
+      <input type="file" id="pfile" hidden>
+      <div class="row"><button class="btn ghost" id="pfgo">Choose policy file</button>
+        <span id="pfname" class="muted"></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Detected rules</h3>
+    <div class="row" style="margin-bottom:12px">
+      <span id="rulecounts" class="muted"></span>
+      <div style="flex:1"></div>
+      <button class="btn ghost sm" id="allon">Activate all</button>
+      <button class="btn ghost sm" id="alloff">Deactivate all</button>
+    </div>
+    <div id="rules"></div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ INTEGRATIONS -->
+
+
+
+<!-- ------------------------------------------------------------------ CLAUDE -->
+
+<!-- ================================================== SOURCES (gaps 1,2,3,12) -->
+<section id="integrations">
+  <h2>Integrations</h2>
+  <p class="lede">Every system PFG runs, and the assistant that reads the result.
+     Today documents arrive by hand; the tinted columns are what scheduled
+     ingestion would look like. <span class="gapref">GAPS 1, 2, 3, 12</span></p>
+
+  <div class="card" id="claudecard">
+    <h3>Connection</h3>
+    <div id="claudepane"></div>
+  </div>
+
+
+  <div class="card">
+    <h3>Every system, registry and runtime in one place</h3>
+    <p class="lede" style="margin:0 0 4px">The first five columns are live from the
+       registry. The last three describe scheduled ingestion, which is not built.</p>
+    <table><thead><tr>
+      <th>System</th><th>Vendor</th><th>Route</th><th>Extraction node</th><th>Registry</th>
+      <th class="pvcol">Shape</th><th class="pvcol">Schedule</th><th class="pvcol">Freshness</th>
+    </tr></thead><tbody id="srcrows"></tbody></table>
+    <div class="pvnote">Two pages listed the same thirty two systems: one showed what
+      could connect, the other what was connected. They are columns of one table.
+      Freshness is measured against the declared expectation per source, not the
+      moment you asked, because irritant 2 in the audits is J+10 to J+15 indicator
+      latency and a corpus that cannot report its own staleness reproduces it.</div>
+  </div>
+
+  <div class="card pv">
+    <h3>Actions awaiting approval <span class="pvb soon">Not built</span></h3>
+    <table><thead><tr><th>Proposed action</th><th>Target</th><th>Requested by</th>
+      <th>Evidence</th><th></th></tr></thead><tbody id="actrows"></tbody></table>
+    <div class="pvnote">The MCP surface is read only by design. Any write back would
+      arrive here first, with the evidence that motivated it, and be approved by a
+      person before it reaches a system of record.</div>
+  </div>
+</section>
+
+
+<!-- ----------------------------------------------------------------- LINEAGE -->
+<section id="lineage">
+  <h2>Lineage</h2>
+  <p class="lede">Every transformation between a file arriving and Claude answering,
+     with the volume that actually passed through each one. Counted from the corpus,
+     not drawn: the picture cannot drift from the pipeline.</p>
+  <div class="card"><h3>Overview</h3><div id="linstats" class="stat"></div></div>
+  <div class="card">
+    <h3>Transformations and branches</h3>
+    <div class="linscroll"><div id="lin"></div></div>
+    <div class="lnkey">
+      <span><i style="border-color:#C7C4DA"></i> flow</span>
+      <span><i style="border-color:#8F86C9;border-top-style:dashed"></i> branch</span>
+      <span><i style="border-color:var(--ok)"></i> promoted</span>
+      <span><i style="border-color:var(--warn)"></i> held</span>
+      <span><i style="border-color:var(--bad)"></i> refused</span>
+      <span><i style="border-color:#B9A6E8;border-top-style:dotted"></i> evidence</span>
+      <span><i style="border-color:#D8D5E4;border-top-style:dotted"></i> not built</span>
+    </div>
+    <div class="pvnote">The refusal edges are the point. A lineage view showing only
+      the happy path hides the two things an auditor came to see: what was refused,
+      and on whose authority.</div>
+  </div>
+</section>
+
+<!-- ================================================ SEMANTIC (gaps 4, 11) -->
+<section id="semantic">
+  <h2>Semantic model <span class="pvb">Preview</span></h2>
+  <p class="lede">What the corpus means, declared once so every answer uses the same
+     definitions. <span class="gapref">GAPS 4, 11</span></p>
+
+  <div class="card">
+    <h3>Derived structure <span class="badge b-ready">live</span></h3>
+    <table><thead><tr><th>Table</th><th>Grain</th><th>Rows</th><th>Key</th></tr>
+      </thead><tbody id="semgrain"></tbody></table>
+    <div class="pvnote">This part runs. Grain, keys, relationships and fan out are
+      computed from the data, so they generalise to any schema without a model.</div>
+  </div>
+
+  <div class="card pv">
+    <h3>Entity taxonomy, awaiting review <span class="pvb soon">Not built</span></h3>
+    <p class="lede" style="margin:0 0 12px">Proposed from this client's own corpus.
+       Nothing is extracted against a label until a person confirms it.</p>
+    <div id="taxrows"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" disabled>Activate selected</button>
+      <button class="btn ghost" disabled>Re-propose</button>
+      <span class="cb">Coverage 74% against a 70% gate.</span>
+    </div>
+    <div class="pvnote">Universal types (person, organisation, location, date, money,
+      quantity) ship fixed because they are language level. Everything here is
+      business level, discovered per client, and never shipped.</div>
+  </div>
+
+  <div class="card pv">
+    <h3>Dimensions and metrics <span class="pvb soon">Not built</span></h3>
+    <table><thead><tr><th>Element</th><th>Type</th><th>Grain</th><th>Synonyms</th>
+      <th>Additive</th></tr></thead><tbody id="semelems"></tbody></table>
+    <div class="pvnote">Synonyms carry the client's own words in their own language,
+      so <code>day rate</code>, <code>TJM</code> and <code>taux journalier</code>
+      reach the same measure.</div>
+  </div>
+</section>
+
+<!-- ================================================ QUALITY (gaps 5, 6, 7) -->
+<section id="quality">
+  <h2>Metadata quality <span class="pvb">Preview</span></h2>
+  <p class="lede">The metadata is the product, so it needs a number.
+     <span class="gapref">GAPS 5, 6, 7</span></p>
+
+  <div class="card pv">
+    <h3>Agreement against reviewed ground truth <span class="pvb soon">Not built</span></h3>
+    <table><thead><tr><th>Field</th><th>Agreement</th><th></th><th>Sample</th>
+      <th>Reviewed</th></tr></thead><tbody id="qrows"></tbody></table>
+    <div class="pvnote">Without this, model size is an opinion and drift is invisible.
+      With it, "classification agrees with a reviewer 94% of the time" is a claim a
+      finance director can act on.</div>
+  </div>
+
+  <div class="card pv">
+    <h3>Extraction backend <span class="pvb soon">Not built</span></h3>
+    <table><thead><tr><th>Backend</th><th>person</th><th>money</th><th>date</th>
+      <th>Per chunk</th><th>Image cost</th></tr></thead><tbody id="nerrows"></tbody></table>
+    <div class="pvnote">The current extractor put 97% of entities in one label and
+      found no people, money or dates in a corpus containing a signed contract.</div>
+  </div>
+
+  <div class="card pv">
+    <h3>Semantic index and media <span class="pvb soon">Not built</span></h3>
+    <div class="kv">
+      <div><div class="n">off</div><div class="l">embeddings</div></div>
+      <div><div class="n">0</div><div class="l">vectors</div></div>
+      <div><div class="n">0</div><div class="l">keyframes captioned</div></div>
+      <div><div class="n">1</div><div class="l">transcripts</div></div>
+    </div>
+    <div class="pvnote">Keyframes are extracted and stored today but never analysed,
+      so video is transcript only. Embeddings are off, and semantic search silently
+      falls back to keyword.</div>
+  </div>
+</section>
+
+<!-- ================================================= ACCESS (gaps 8, 9, 10) -->
+<section id="access">
+  <h2>Access and partition <span class="pvb">Preview</span></h2>
+  <p class="lede">Who may act, and on which part of the group.
+     <span class="gapref">GAPS 8, 9, 10</span></p>
+
+  <div class="card pv">
+    <h3>Named users <span class="pvb soon">Not built</span></h3>
+    <table><thead><tr><th>Person</th><th>Role</th><th>Scope</th><th>Signs in with</th>
+      <th>Last seen</th></tr></thead><tbody id="userrows"></tbody></table>
+    <div class="pvnote">The console has no authentication today, so the record reads
+      <code>console (unauthenticated) from &lt;ip&gt;</code>. Honest, and not what
+      <b>contrôle d'accès nominatif</b> requires.</div>
+  </div>
+
+  <div class="card pv">
+    <h3>Partition, per rule <span class="pvb soon">Not built</span></h3>
+    <p class="lede" style="margin:0 0 12px">A rule scoped to one brand, which the
+       rule language cannot currently express.</p>
+    <div class="rule off">
+      <div class="top"><span class="nm">les_mills_stays_in_les_mills</span>
+        <span class="badge b-block">block</span>
+        <span class="badge b-mode-upload">deny_ingest</span>
+        <span class="chip">draft</span></div>
+      <div class="desc">Les Mills Italy material must not be reachable from any other
+        brand's questions.</div>
+      <div class="when">when {"brand_in":["Les Mills Italy"],"asked_from_not":["Les Mills Italy"]}</div>
+    </div>
+    <div class="pvnote">Every ledger entry already carries a <code>scope</code>. The
+      rule schema has no <code>brand_in</code>, so <b>cloisonnement</b> is recorded
+      but not enforceable. Five lines of schema.</div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------------- AUDIT -->
+<section id="audit">
+  <h2>Audit trail</h2>
+  <p class="lede">Every call logged before it is answered, hash chained so tampering is detectable.</p>
+  <div class="card"><h3>Chain integrity</h3><div id="chain"></div></div>
+  <div class="card"><h3>Entries</h3><div id="auditlog" class="log"></div></div>
+</section>
+
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const api = (u,o) => fetch(u,o).then(r => r.json());
+function toast(m, ms=4200){ const t=$('#toast'); t.textContent=m; t.style.display='block';
+  clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none', ms); }
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function bytes(n){ if(!n) return '0 B'; const u=['B','KB','MB','GB','TB']; let i=0,x=Number(n);
+  while(x>=1024 && i<u.length-1){x/=1024;i++;} return x.toFixed(i?1:0)+' '+u[i]; }
+
+/* ------------------------------------------------------------------- intro
+   Three steps because the product is three steps. Shown once, then it gets out
+   of the way: an explainer that reappears every visit stops being an explainer
+   and becomes an obstacle. */
+const SEEN = 'pfg_intro_seen_v1';
+let islide = 0;
+
+function renderIntro(){
+  const s = document.querySelectorAll('#intro .slide');
+  s.forEach((el,i) => el.classList.toggle('on', i === islide));
+  $('#idots').innerHTML = [...s].map((_,i) =>
+    `<button class="dot ${i===islide?'on':''}" onclick="introTo(${i})"
+       aria-label="Step ${i+1}"></button>`).join('');
+  $('#iprev').style.visibility = islide ? 'visible' : 'hidden';
+  $('#inext').textContent = islide === s.length-1 ? 'Start using it' : 'Next';
+}
+function introTo(i){
+  const n = document.querySelectorAll('#intro .slide').length;
+  islide = Math.max(0, Math.min(n-1, i));
+  renderIntro();
+}
+function introGo(d){
+  const n = document.querySelectorAll('#intro .slide').length;
+  if(islide + d >= n) return closeIntro('upload');   // "Start using it"
+  introTo(islide + d);
+}
+function openIntro(){
+  islide = 0; renderIntro();
+  $('#intro').classList.add('on'); document.body.classList.add('locked');
+  introLive();
+}
+
+/* The figures on step 3 come from THIS corpus, not from a copywriter. A number
+   baked into an explainer is wrong the first time someone uploads a file, and a
+   governance product that misstates its own counts on the front page has a
+   credibility problem before anyone reaches the audit tab. */
+async function introLive(){
+  try{
+    const s = await api('/api/stats');
+    const denied = (s.by_status||[]).filter(r => r.status==='denied')
+                     .reduce((a,r)=>a+r.n,0);
+    const q = s.queryable || 0;
+    $('#iv-ok').textContent = `${q} document${q===1?'':'s'} reachable`;
+    const no = $('#iv-no');
+    if(denied){ no.style.display=''; no.textContent =
+      `${denied} refused by your policy`; } else { no.style.display='none'; }
+    const a = s.audit || {};
+    $('#iv-chain').textContent = a.intact
+      ? `${a.entries} calls recorded, chain intact`
+      : 'call recorded';
+  }catch(e){ /* the tour still reads correctly without live numbers */ }
+}
+function closeIntro(tab){
+  $('#intro').classList.remove('on'); document.body.classList.remove('locked');
+  try{ localStorage.setItem(SEEN, '1'); }catch(e){}
+  if(tab) showTab(tab);
+}
+document.addEventListener('keydown', e => {
+  if(!$('#intro').classList.contains('on')) return;
+  if(e.key === 'ArrowRight') introGo(1);
+  if(e.key === 'ArrowLeft')  introGo(-1);
+  if(e.key === 'Escape')     closeIntro();
+});
+
+/* On a phone the tab strip scrolls, so the active tab can be off screen. A deep
+   link to #audit would then show a strip with no visible selection, which reads
+   as a broken page rather than as a scrolled one. */
+function revealTab(b){
+  const nav = b.parentElement;
+  if(nav.scrollWidth > nav.clientWidth + 1)
+    b.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'});
+}
+
+/* ------------------------------------------------------- mock-up renderers
+   Static, representative data. No fetches, no endpoints: these panels describe
+   what is NOT built, and a mock that quietly called a real API would be the one
+   thing worse than no mock at all. */
+const MOCK_RUNTIME = {
+  'SharePoint':['doc','every 15 min','ok'], 'OneDrive':['doc','every 15 min','ok'],
+  'Outlook':['doc','hourly','ok'], 'Gmail':['doc','hourly','ok'],
+  'Teams':['doc','hourly','warn'], 'Notion':['doc','every 6 h','ok'],
+  'Salesforce Sales Cloud':['txn','every 30 min','ok'],
+  'Salesforce Marketing Cloud':['txn','hourly','warn'],
+  'Sage 100c':['txn','nightly','warn'], 'Zoho Books':['txn','nightly','warn'],
+  'Meta Ads':['txn','hourly','warn'], 'Google Ads':['txn','hourly','ok'],
+  'LinkedIn Ads':['txn','hourly','warn'], 'Google Analytics 4':['txn','hourly','ok'],
+  'Power BI':['txn','nightly','bad'], 'Frame.io':['doc','every 6 h','bad'],
+  'Wrike':['txn','hourly','bad'], 'YouTube':['doc','every 6 h','ok'],
+  'Vimeo OTT':['doc','every 6 h','bad'], 'Adobe Creative Cloud':['doc','every 6 h','warn'],
+  'Figma':['doc','every 6 h','warn'], 'WordPress sites':['doc','hourly','ok'],
+};
+const MOCK_ACTIONS = [
+  ['Update 3 obsolete article descriptions','Salesforce','Claude (Commercial)','12 quotes referenced a renamed SKU'],
+  ['Flag duplicate supplier invoice','Sage 100c','Claude (Finance)','Same amount, same vendor, 4 days apart'],
+  ['Archive superseded campaign brief','SharePoint','Claude (Marketing)','Replaced by a newer brief on 14 July'],
+];
+const MOCK_TAXONOMY = [
+  ['club', 92, '“Planet Fitness Lyon Part-Dieu”, “club partenaire”', 9],
+  ['fitness programme', 88, '“BODYPUMP”, “Les Mills”, “programme certifiant”', 11],
+  ['job role', 81, '“Directeur”, “Mentor”, “responsable administratif et financier”', 7],
+  ['contract clause', 76, '“clause rouge”, “avenant”, “change request”', 4],
+  ['certification', 71, '“CQP”, “Qualiopi”, “titre professionnel”', 5],
+];
+const MOCK_ELEMS = [
+  ['directorate','dimension','one per document','direction, département, service','—'],
+  ['sensitivity','dimension','one per document','confidentialité, niveau','—'],
+  ['entity_type','dimension','many per document','type d’entité','—'],
+  ['document_count','metric','document','nombre de documents','yes'],
+  ['money_total','metric','mention','montant total, TJM cumulé','yes'],
+  ['entity_mentions','metric','mention','occurrences','yes'],
+];
+const MOCK_QUALITY = [
+  ['sensitivity', 94, 21, 'Elric Plumeau, 2 Aug'],
+  ['business_category', 88, 21, 'Elric Plumeau, 2 Aug'],
+  ['contains_personal_data', 97, 21, 'Simon Liotard, 2 Aug'],
+  ['language', 100, 21, 'auto'],
+  ['entity_type', 34, 21, 'Elric Plumeau, 2 Aug'],
+];
+const MOCK_NER = [
+  ['LLM, qwen3-30b (today)','0','0','0','~6 s','n/a'],
+  ['GLiNER multi, ONNX','142','38','61','0.10 s','—'],
+  ['GLiNER + pattern matchers','142','—','—','0.10 s','—'],
+];
+const MOCK_USERS = [
+  ['Elric Plumeau','Administrator','Group','Entra ID (SSO)','4 min ago'],
+  ['Simon Liotard','Finance','Group · Finance','Entra ID (SSO)','1 h ago'],
+  ['Vanessa','Owner','Group','Entra ID (SSO)','yesterday'],
+  ['Claude (claude.ai)','Assistant','Group','OAuth connector','2 min ago'],
+  ['Agent install','Assistant','Group','Bearer token, 90 d','—'],
+];
+
+function mockTables(){
+  const f = {ok:'ok',warn:'warn',bad:'bad'};
+  const A = document.getElementById('actrows');
+  if(A) A.innerHTML = MOCK_ACTIONS.map(r=>`<tr><td><b>${esc(r[0])}</b></td>
+     <td>${esc(r[1])}</td><td class="muted">${esc(r[2])}</td>
+     <td class="muted" style="font-size:11.5px">${esc(r[3])}</td>
+     <td class="right"><button class="btn xs ghost" disabled>Approve</button></td></tr>`).join('');
+  const T = document.getElementById('taxrows');
+  if(T) T.innerHTML = MOCK_TAXONOMY.map(r=>`<div class="rule off">
+     <div class="top"><span class="nm">${esc(r[0])}</span>
+       <span class="chip">proposed</span>
+       <span class="muted" style="font-size:11.5px">${r[3]} documents</span>
+       <span class="switch"><span class="muted" style="font-size:11.5px">confidence ${r[1]}%</span>
+       <span class="bar ${r[1]>85?'ok':'warn'}" style="width:70px"><i style="width:${r[1]}%"></i></span>
+       <button class="btn sm ghost" disabled>Confirm</button></span></div>
+     <div class="when">evidence: ${esc(r[2])}</div></div>`).join('');
+  const E = document.getElementById('semelems');
+  if(E) E.innerHTML = MOCK_ELEMS.map(r=>`<tr><td><b>${esc(r[0])}</b></td>
+     <td><span class="chip">${esc(r[1])}</span></td><td class="muted">${esc(r[2])}</td>
+     <td class="muted" style="font-size:11.5px">${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('');
+  const Q = document.getElementById('qrows');
+  if(Q) Q.innerHTML = MOCK_QUALITY.map(r=>`<tr><td><b>${esc(r[0])}</b></td>
+     <td><b style="color:${r[1]>=85?'var(--ok)':r[1]>=60?'var(--warn)':'var(--bad)'}">${r[1]}%</b></td>
+     <td style="width:150px"><span class="bar ${r[1]>=85?'ok':r[1]>=60?'warn':'bad'}"><i style="width:${r[1]}%"></i></span></td>
+     <td class="muted">${r[2]} docs</td><td class="muted">${esc(r[3])}</td></tr>`).join('');
+  const N = document.getElementById('nerrows');
+  if(N) N.innerHTML = MOCK_NER.map((r,i)=>`<tr${i===0?' style="opacity:.6"':''}>
+     <td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td>
+     <td>${esc(r[3])}</td><td class="muted">${esc(r[4])}</td><td class="muted">${esc(r[5])}</td></tr>`).join('');
+  const U = document.getElementById('userrows');
+  if(U) U.innerHTML = MOCK_USERS.map(r=>`<tr><td><b>${esc(r[0])}</b></td>
+     <td><span class="chip">${esc(r[1])}</span></td><td class="muted">${esc(r[2])}</td>
+     <td class="muted">${esc(r[3])}</td><td class="muted">${esc(r[4])}</td></tr>`).join('');
+}
+
+/* One table, live columns first. The preview columns are tinted so a reader can
+   see at a glance which half of this page is real. */
+async function loadSources(){
+  const el = document.getElementById('srcrows');
+  if(!el) return;
+  let rows = [];
+  try{ rows = (await api('/api/integrations')).integrations || []; }
+  catch(e){ el.innerHTML = '<tr><td colspan="8" class="muted">registry unavailable</td></tr>'; return; }
+  const F = {ok:['within target','ok'], warn:['behind','warn'], bad:['stale','bad']};
+  el.innerHTML = rows.map(r=>{
+    const rt = MOCK_RUNTIME[r.name] || ['doc','—','bad'];
+    const fr = F[rt[2]];
+    return `<tr${r.name==='Claude'?' data-claude':''}>
+      <td><b>${esc(r.name)}</b></td>
+      <td class="muted">${esc(r.vendor||'')}</td>
+      <td><span class="badge b-mode-${esc(r.extraction_mode)}">${esc(String(r.extraction_mode).replace('_',' '))}</span></td>
+      <td><code style="font-size:11px">${esc(r.graph_node||'—')}</code></td>
+      <td data-k="reg"><span class="badge b-${r.status==='available'?'ready':r.status==='manual'?'held':'processing'}">${esc(r.status)}</span></td>
+      <td class="pvcol"><span class="chip ${rt[0]}">${rt[0]==='doc'?'documents':'transactional'}</span></td>
+      <td class="pvcol muted">${esc(rt[1])}</td>
+      <td class="pvcol"><span class="fresh ${fr[1]}">${fr[0]}</span></td></tr>`;
+  }).join('');
+}
+
+async function loadSemGrain(){
+  const el = document.getElementById('semgrain');
+  if(!el) return;
+  try{
+    const r = await api('/api/semantic/generate', {method:'POST',
+      body:(()=>{const f=new FormData();f.append('derived_only','true');return f;})()});
+    el.innerHTML = Object.entries(r.grain||{}).map(([v,g])=>`<tr>
+      <td><b>${esc(v)}</b></td>
+      <td><span class="badge b-${g.side==='dimension'?'internal':'quarantined'}">${esc(g.side)} side</span></td>
+      <td class="muted">${g.rows}</td>
+      <td class="muted" style="font-size:11.5px">${esc((g.key_candidates||[]).join(', ')||'—')}</td></tr>`).join('');
+  }catch(e){
+    el.innerHTML = `<tr><td colspan="4" class="muted">could not load: ${esc(e.message||e)}</td></tr>`;
+  }
+}
+
+
+/* ------------------------------------------------------------------ lineage
+   Layered left to right, one column per stage of the pipeline. Node height is
+   constant and edges are cubic beziers, so a branch reads as a branch rather
+   than as a corner. Everything is positioned from the live payload. */
+const LN_FILL = {
+  source:['#F1EEFD','#C9BEF0'], stage:['#FFFFFF','#DEDCE9'],
+  store:['#F5F4FA','#D3D0E2'],  model:['#EEF2FD','#B9C6EC'],
+  gate:['#FFF8E9','#E8D3A2'],   ok:['#E9F7EF','#9FD6B6'],
+  deny:['#FDECF1','#EFAFC0'],   hold:['#FDF3E2','#E4C68C'],
+  view:['#F1EEFD','#C9BEF0'],   evidence:['#F6F0FF','#C6ADEE'],
+  consumer:['#EDEBFC','#B3A7EE'],planned:['#FBFBFD','#E4E2EC'],
+};
+const LN_TXT = {ok:'var(--ok)',deny:'var(--bad)',hold:'var(--warn)',
+                planned:'var(--muted)'};
+// Hoisted deliberately. Inlining this map inside a template literal puts a
+// dollar sign next to two opening braces, which Jinja reads as a print
+// statement and the whole page 500s. Keep object literals out of ${...}.
+const LN_ARROW = {deny:'var(--bad)', hold:'var(--warn)', ok:'var(--ok)',
+                  branch:'#8F86C9', evidence:'#B9A6E8', planned:'#D8D5E4',
+                  flow:'#C7C4DA'};
+const LN_ICON = {source:'↑', stage:'▸', store:'▤', model:'◈',
+                 gate:'⚖', ok:'✓', deny:'✕', hold:'‖',
+                 view:'▦', evidence:'☰', consumer:'◎',
+                 planned:'○'};
+const LN_ICOC = {source:'#6D5BC7', stage:'#79748E', store:'#6D5BC7', model:'#4C63B6',
+                 gate:'#B07B20', ok:'#1D8A55', deny:'#C0335C', hold:'#B07B20',
+                 view:'#6D5BC7', evidence:'#8A5FD0', consumer:'#5B4BC4',
+                 planned:'#A9A5B8'};
+
+/* Two routings, because there are two kinds of edge here and drawing them the
+   same way is what made the old diagram hard to read.
+   Across stages: a flat S from one card's right edge to the next card's left.
+   Within a stage: a bow to the LEFT of the column, so a fan out reads as a fan
+   out instead of a line that vanishes behind the sibling in between. */
+function lnAcross(x1, y1, x2, y2){
+  // A backward edge leaves the left face and enters the right one. Mirroring the
+  // control points keeps its arrow pointing the way the data actually moves;
+  // reusing the forward routing would bulge the curve straight through its own
+  // source card. The only backward edge here is the ledger writing evidence.
+  const back = x2 < x1, s = back ? -1 : 1;
+  const dx = Math.max(34, Math.abs(x2 - x1) / 2) * s;
+  return `M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`;
+}
+function lnBow(skip){ return Math.min(44, 20 + 9 * Math.max(0, skip - 1)); }
+function lnWithin(x, y1, y2, skip){
+  // Capped, because a bow wider than the gutter reaches into the previous stage
+  // and starts looking like an edge between them.
+  const b = lnBow(skip);
+  return `M${x},${y1} C${x-b},${y1} ${x-b},${y2} ${x},${y2}`;
+}
+
+async function loadLineage(){
+  const host = document.getElementById('lin');
+  if(!host) return;
+  let d;
+  try{ d = await api('/api/lineage'); }
+  catch(e){ host.innerHTML = `<p class="muted">could not load: ${esc(e.message||e)}</p>`; return; }
+
+  const cell = (n,l)=>`<div><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  document.getElementById('linstats').innerHTML =
+      cell(d.totals.documents,'files ingested')
+    + cell(d.nodes.filter(n=>n.kind!=='planned').length,'transformations')
+    + cell(d.edges.filter(e=>['deny','hold'].includes(e.kind)).length,'refusal branches')
+    + cell(d.totals.mcp_calls,'reads by claude')
+    + cell(d.totals.refusals,'refusals logged');
+
+  // One dashed container per stage, cards inside. Within a stage the nodes are
+  // ordered by how far they sit from that stage's entry point, so a parent is
+  // always above the children it fans out to and the bows never run backwards.
+  const CW=182, CH=64, GAPX=68, GAPY=17, PADT=44, PADB=20, ML=42, MR=22;
+  const byLayer = {};
+  d.nodes.forEach(n=>(byLayer[n.layer] ||= []).push(n));
+  const layerOf = {}; d.nodes.forEach(n=>{ layerOf[n.id] = n.layer; });
+  const within = d.edges.filter(e=>layerOf[e.from] && layerOf[e.from]===layerOf[e.to]);
+
+  const depth = {};
+  d.nodes.forEach(n=>{ depth[n.id] = 0; });
+  for(let pass=0; pass<8; pass++){
+    within.forEach(e=>{
+      if(depth[e.to] < depth[e.from] + 1) depth[e.to] = depth[e.from] + 1;
+    });
+  }
+  Object.values(byLayer).forEach(col=>col.sort((a,b)=>depth[a.id]-depth[b.id]));
+
+  const maxRows = Math.max(...Object.values(byLayer).map(a=>a.length));
+  const W = ML + d.layers.length*CW + (d.layers.length-1)*GAPX + MR;
+  const H = PADT + maxRows*CH + (maxRows-1)*GAPY + PADB;
+
+  const pos = {};
+  d.layers.forEach((L,ci)=>{
+    const col = byLayer[L]||[];
+    const x = ML + ci*(CW+GAPX);
+    const off = (maxRows-col.length)*(CH+GAPY)/2;
+    col.forEach((n,ri)=>{ pos[n.id] = {x, y: PADT+off+ri*(CH+GAPY), n, row: ri}; });
+  });
+
+  // A dashed container is how a catalogue says "these belong together" without
+  // claiming they are one thing. Each one is drawn to its own contents, so a
+  // two node stage looks like a two node stage rather than a mostly empty box
+  // padded out to match the busiest column on the page.
+  const groups = d.layers.map((L,ci)=>{
+    const col = byLayer[L]||[];
+    if(!col.length) return '';
+    const x  = ML + ci*(CW+GAPX) - 13;
+    const gy = pos[col[0].id].y - 15;
+    const gh = pos[col[col.length-1].id].y + CH + 15 - gy;
+    const nlab = `${col.length} ${col.length===1?'node':'nodes'}`;
+    return `<rect class="ln-grp" x="${x}" y="${gy}" width="${CW+26}"
+              height="${gh}" rx="11"/>
+      <rect class="ln-gchip" x="${x+12}" y="${gy-8}" width="${L.length*6.6+58}"
+              height="15" rx="4"/>
+      <text class="ln-glab" x="${x+18}" y="${gy+3}">${esc(L)}<tspan class="ln-gn"
+              dx="9">${nlab}</tspan></text>`;
+  }).join('');
+
+  // A node with more than one outgoing edge is a decision. Marking the split
+  // point is the difference between reading a branch and inferring one.
+  const fanL = {}, fanR = {};
+  d.edges.forEach(e=>{
+    const same = layerOf[e.from]===layerOf[e.to];
+    const m = same ? fanL : fanR;
+    m[e.from] = (m[e.from]||0) + 1;
+  });
+
+  const elabels = [];
+  const edges = d.edges.map(e=>{
+    const a = pos[e.from], b = pos[e.to];
+    if(!a||!b) return '';
+    const same = layerOf[e.from]===layerOf[e.to];
+    let path, lx, ly, anchor;
+    if(same){
+      const y1=a.y+CH/2, y2=b.y+CH/2, skip=Math.abs(b.row-a.row);
+      path = lnWithin(a.x, y1, y2, skip);
+      // Anchored at the end so the label only ever grows away from its column.
+      // Centred, a long one like "hold_quarantine" straddles the dashed border
+      // and lands on top of the card it is describing.
+      lx = a.x - 9; ly = (y1+y2)/2; anchor = 'end';
+    } else {
+      const back = d.layers.indexOf(layerOf[e.to]) < d.layers.indexOf(layerOf[e.from]);
+      const x1 = back ? a.x : a.x+CW, x2 = back ? b.x+CW : b.x;
+      const y1 = a.y+CH/2, y2 = b.y+CH/2;
+      path = lnAcross(x1, y1, x2, y2);
+      lx = (x1+x2)/2; ly = (y1+y2)/2 - 6; anchor = 'middle';
+    }
+    if(e.label){
+      const lw = e.label.length*5.4 + 10;
+      // Collected rather than emitted here, so every label can be drawn last.
+      // A branch condition that a card is painted over is worse than no label:
+      // "hold_quarantine" clipped to "ld_quarantine" is a different word.
+      elabels.push(`<rect x="${anchor==='end' ? lx - lw + 5 : lx - lw/2}" y="${ly-9}"
+              width="${lw}" height="12" rx="3" fill="#fff" opacity=".96"/>
+         <text class="ln-elab" x="${lx}" y="${ly}" text-anchor="${anchor}">${esc(e.label)}</text>`);
+    }
+    return `<path class="ln-edge ln-${e.kind}" d="${path}"
+             marker-end="url(#lnarr-${e.kind})"/>`;
+  }).join('');
+
+  const dot = (cx,cy)=>`<circle class="ln-junc" cx="${cx}" cy="${cy}" r="5.5"/>
+      <path class="ln-juncb" d="M${cx-2.6},${cy} H${cx+2.6}"/>`;
+  const juncs = d.nodes.filter(n=>pos[n.id]).map(n=>{
+    const a = pos[n.id];
+    return ((fanL[n.id]||0) > 1 ? dot(a.x, a.y+CH/2) : '')
+         + ((fanR[n.id]||0) > 1 ? dot(a.x+CW, a.y+CH/2) : '');
+  }).join('');
+
+  const nodes = d.nodes.map(n=>{
+    const {x,y} = pos[n.id];
+    const [tile] = LN_FILL[n.kind]||LN_FILL.stage;
+    const col = LN_TXT[n.kind] || 'var(--accent)';
+    const dim = n.kind==='planned' ? ' opacity="0.7"' : '';
+    return `<g class="ln-node"${dim}>
+      <rect class="ln-card" x="${x}" y="${y}" width="${CW}" height="${CH}" rx="9"
+            filter="url(#lnshadow)"/>
+      <rect x="${x+12}" y="${y+17}" width="30" height="30" rx="7" fill="${tile}"/>
+      <text class="nico" x="${x+27}" y="${y+37}"
+            fill="${LN_ICOC[n.kind]||'#79748E'}">${LN_ICON[n.kind]||'▸'}</text>
+      <text class="nlab" x="${x+50}" y="${y+28}">${esc(n.label)}</text>
+      <text class="nsub" x="${x+50}" y="${y+45}"><tspan class="nnum"
+        fill="${col}">${n.count}</tspan><tspan dx="5">${esc(n.unit)}</tspan></text>
+    </g>`;
+  }).join('');
+
+  const marker = k => `<marker id="lnarr-${k}" viewBox="0 0 8 8" refX="7" refY="4"
+      markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" class="ln-edge ln-${k}" stroke="none"
+        fill="${LN_ARROW[k] || '#C7C4DA'}"/>
+    </marker>`;
+  const kinds = [...new Set(d.edges.map(e=>e.kind))];
+
+  host.innerHTML =
+    `<p class="lncount">Showing <b>${d.layers.length}</b> stages,
+      <b>${d.nodes.length}</b> nodes, <b>${d.edges.length}</b> links
+      <span class="lnpan" id="lnpan"></span></p>
+     <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"
+       xmlns="http://www.w3.org/2000/svg"><defs>${kinds.map(marker).join('')}
+       <filter id="lnshadow" x="-12%" y="-12%" width="124%" height="140%">
+         <feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#2C2A45"
+           flood-opacity="0.10"/>
+       </filter></defs>
+     ${groups}${edges}${juncs}${nodes}${elabels.join('')}</svg>`;
+
+  const wrap = host.parentElement;
+  const sync = ()=>{
+    const more = host.scrollWidth - host.clientWidth - host.scrollLeft > 8;
+    wrap.classList.toggle('more', more);
+    const p = document.getElementById('lnpan');
+    if(p) p.textContent = (host.scrollWidth > host.clientWidth + 8)
+      ? '· scroll sideways for the remaining stages' : '';
+  };
+  host.onscroll = sync; sync();
+  addEventListener('resize', sync, {once:true});
+}
+
+function showTab(name){
+  const b = document.querySelector(`nav button[data-tab="${name}"]`);
+  if(!b) return;
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); $('#'+name).classList.add('active');
+  revealTab(b);
+  if(location.hash.slice(1)!==name) history.replaceState(null,'','#'+name);
+  if(name==='documents'){ loadDocs(); loadStats(); }
+  if(name==='policies') loadRules();
+  if(name==='audit') loadAudit();
+  if(name==='semantic') loadSemGrain();
+  if(name==='lineage') loadLineage();
+  if(name==='integrations'){ loadSources(); loadClaude(); }
+  watchClaude(name==='integrations');
+  if(name==='sources'||name==='semantic'||name==='quality'||name==='access') mockTables();
+}
+function routeHash(){
+  // #tour and #tour-N must work as a hash CHANGE too, not only on a cold load.
+  // Navigating to them from inside the app fires hashchange, the page never
+  // reloads, and without this the link silently did nothing.
+  const m = location.hash.match(/^#tour(?:-(\d+))?$/);
+  if(m){ openIntro(); introTo(Number(m[1] || 1) - 1); return; }
+  showTab(location.hash.slice(1));
+}
+window.addEventListener('hashchange', routeHash);
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); $('#'+b.dataset.tab).classList.add('active');
+  revealTab(b);
+  if(b.dataset.tab==='documents'){ loadDocs(); loadStats(); }
+  if(b.dataset.tab==='policies') loadRules();
+  if(b.dataset.tab==='audit') loadAudit();
+  if(b.dataset.tab==='semantic') loadSemGrain();
+  if(b.dataset.tab==='lineage') loadLineage();
+  if(b.dataset.tab==='integrations'){ loadSources(); loadClaude(); }
+  watchClaude(b.dataset.tab==='integrations');
+  if(b.dataset.tab==='sources'||b.dataset.tab==='semantic'||b.dataset.tab==='quality'||b.dataset.tab==='access') mockTables();
+});
+
+/* ---------------------------------------------------------------- upload */
+const drop=$('#drop'), fileInput=$('#file');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); send(e.dataTransfer.files); };
+fileInput.onchange = () => send(fileInput.files);
+
+let logLines = [];
+function plog(s){ logLines.push(s); if(logLines.length>400) logLines.shift();
+  const el=$('#joblog'); el.textContent = logLines.join('\n'); el.scrollTop = el.scrollHeight; }
+
+async function send(files){
+  for(const f of files){
+    plog(`▶ ${f.name}  (${bytes(f.size)})`);
+    const fd = new FormData(); fd.append('file', f); fd.append('brand', $('#brand').value);
+    let r;
+    try { r = await api('/api/upload', {method:'POST', body:fd}); }
+    catch(e){ plog(`  ✕ upload failed: ${e}`); continue; }
+    poll(r.job_id, f.name);
+  }
+}
+function poll(id, name){
+  const iv = setInterval(async () => {
+    const j = await api('/api/job/'+id);
+    if(j.state === 'done'){
+      clearInterval(iv);
+      (j.log||[]).forEach(l => plog('   · '+l));
+      const c = j.classification || {};
+      const verdict = j.status === 'denied'    ? '⛔ DENIED BY POLICY'
+                    : j.status === 'held'      ? '⏸ HELD IN QUARANTINE'
+                    : j.status === 'duplicate' ? '⧉ DUPLICATE, not reprocessed'
+                    : j.status === 'ready'     ? '✔ GOVERNED, queryable'
+                    : '⚠ '+j.status;
+      plog(`  ${verdict}  ${c.sensitivity?('· '+c.sensitivity+' · '+(c.business_category||'')):''}`);
+      plog('');
+      loadDocs(); loadStats();
+      if(j.status==='denied') toast(`${name} was denied by an active policy rule and deleted.`);
+      if(j.status==='duplicate') toast(`${name} is already in the corpus. Not reprocessed.`);
+    } else if(j.state === 'error'){
+      clearInterval(iv); plog(`  ✕ ${j.error}`); plog('');
+    }
+  }, 1200);
+}
+
+/* -------------------------------------------------------------- documents */
+async function loadStats(){
+  const s = await api('/api/stats');
+  const t = s.totals || {};
+  const cell = (n,l) => `<div><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  let h = cell(t.documents||0,'documents') + cell(bytes(t.bytes),'stored')
+        + cell(s.queryable||0,'queryable by claude');
+  if(s.excluded) h += cell(s.excluded,'excluded by hand');
+  (s.by_status||[]).forEach(r => h += cell(r.n, r.status));
+  (s.by_sensitivity||[]).forEach(r => h += cell(r.n, r.sensitivity||'unclassified'));
+  $('#stats').innerHTML = h;
+}
+/* The Access cell states what actually governs, which is not always the manual
+   flag: a file can be unreachable because policy denied it, and calling that
+   "included" would be a lie of omission. */
+function accessCell(r){
+  if(r.excluded){
+    const why = r.exclusion_reason ? ` title="${esc(r.exclusion_reason)}"` : '';
+    return `<td data-k="access"${why}><span class="access"><span class="badge b-excluded">excluded</span>
+      <button class="btn xs ghost"
+        onclick="event.stopPropagation();setExcluded('${r.doc_id}',false)">Include</button></span></td>`;
+  }
+  const badge = r.queryable
+    ? '<span class="badge b-included">included</span>'
+    : `<span class="muted" title="not reachable anyway: ${esc(r.status)}">—</span>`;
+  return `<td data-k="access"><span class="access">${badge}
+    <button class="btn xs ghost"
+      onclick="event.stopPropagation();setExcluded('${r.doc_id}',true)">Exclude</button></span></td>`;
+}
+async function setExcluded(id, excluded){
+  const fd = new FormData(); fd.append('excluded', excluded);
+  if(excluded){
+    const reason = prompt('Why is this being withheld from Claude? (recorded in the audit log)');
+    if(reason === null) return;          // cancelled, change nothing
+    fd.append('reason', reason);
+  }
+  const r = await api('/api/document/'+id+'/exclude',{method:'POST',body:fd});
+  toast(excluded ? `${r.filename} withheld from Claude.`
+                 : `${r.filename} returned to the corpus${r.queryable?'':' (still blocked by status or policy)'}.`);
+  loadDocs(); loadStats();
+}
+/* data-k names what each cell MEANS, so the mobile stylesheet can rebuild the
+   row as a card without a second copy of this markup to keep in step. The
+   desktop table is unaffected: the attribute has no styling of its own above
+   the breakpoint. */
+async function loadDocs(){
+  const d = await api('/api/documents');
+  $('#docs').innerHTML = (d.documents||[]).map(r => `
+    <tr style="cursor:pointer${r.excluded?';opacity:.55':''}" onclick="showDoc('${r.doc_id}')">
+      <td data-k="file"><b>${esc(r.filename)}</b></td>
+      <td data-k="type">${esc(r.modality)}</td>
+      <td data-k="brand">${esc(r.brand)}</td>
+      <td data-k="status"><span class="badge b-${esc(r.status)}">${esc(r.status)}</span></td>
+      ${accessCell(r)}
+      <td data-k="sensitivity">${r.sensitivity?`<span class="badge b-${esc(r.sensitivity)}">${esc(r.sensitivity)}</span>`:'<span class="muted">—</span>'}</td>
+      <td data-k="category">${esc(r.business_category||'')}</td>
+      <td data-k="pii">${r.contains_personal_data?'<span class="badge b-personal">yes</span>':'<span class="muted">no</span>'}</td>
+      <td data-k="size" class="right">${bytes(r.size_bytes)}</td>
+    </tr>`).join('') || '<tr><td colspan="9" class="muted">Nothing uploaded yet.</td></tr>';
+}
+async function showDoc(id){
+  const r = await api('/api/document/'+id);
+  const p = r.policy || {}, x = r.exclusion;
+  $('#docdetail').style.display='block';
+  $('#docbody').innerHTML = `
+    <p><b>${esc(r.filename)}</b> <span class="muted">${esc(r.doc_id)}</span></p>
+    ${x?`<p><span class="badge b-excluded">excluded</span>
+      Withheld from Claude by <b>${esc(x.actor_label||x.actor_id)}</b> on ${esc(String(x.changed_at))}${
+      x.reason?`: ${esc(x.reason)}`:''}</p>`:''}
+    <p>${esc(r.summary||'')}</p>
+    <p class="muted" style="font-size:12px">sha256 ${esc(r.sha256)} · bucket ${esc(r.bucket)} ·
+       classified by ${esc(r.classified_by||'n/a')} · policy decision
+       <b>${esc(p.action||'allow')}</b>${p.rule?` (rule: ${esc(p.rule)})`:''}</p>
+    <p class="muted" style="font-size:12px">personal data types: ${esc(r.personal_data_types||'none')}</p>
+    <div class="row" style="align-items:flex-start;gap:22px">
+      <div style="flex:1;min-width:min(240px,100%)"><h3>Technical</h3><div class="log">${
+        (r.technical||[]).map(t=>esc(t.key)+': '+esc(t.value)).join('\n')||'none'}</div></div>
+      <div style="flex:1;min-width:min(240px,100%)"><h3>Entities</h3><div class="log">${
+        (r.entities||[]).map(e=>esc(e.entity_type)+'  '+esc(e.entity_value)+'  ×'+e.mentions).join('\n')||'none'}</div></div>
+    </div>`;
+  $('#docdetail').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------------------------------------------------------------- policies */
+$('#ptgo').onclick = async () => {
+  const name=$('#ptname').value.trim()||'Typed policy', text=$('#pttext').value.trim();
+  if(!text) return toast('Write a policy first.');
+  $('#ptgo').disabled=true; $('#ptgo').textContent='Compiling…';
+  const fd=new FormData(); fd.append('name',name); fd.append('text',text);
+  try{
+    const r = await api('/api/policy/text',{method:'POST',body:fd});
+    toast(r.status==='active' ? `Compiled ${r.rules.length} rule(s). Review and switch on below.`
+                              : `Rejected: ${r.note}`);
+    loadRules();
+  } finally { $('#ptgo').disabled=false; $('#ptgo').textContent='Compile to rules'; }
+};
+$('#pfgo').onclick = () => $('#pfile').click();
+$('#pfile').onchange = async () => {
+  const f=$('#pfile').files[0]; if(!f) return;
+  $('#pfname').textContent = 'compiling '+f.name+' …';
+  const fd=new FormData(); fd.append('file',f); fd.append('name',f.name);
+  const r = await api('/api/policy/upload',{method:'POST',body:fd});
+  $('#pfname').textContent = f.name;
+  toast(r.status==='active' ? `Compiled ${r.rules.length} rule(s) from ${f.name}. Review below.`
+                            : `Rejected: ${r.note}`);
+  loadRules();
+};
+
+async function loadRules(){
+  const d = await api('/api/policies');
+  const c = d.counts||{};
+  $('#rulecounts').innerHTML =
+    `<b style="color:var(--ok)">${c.enforcing||0} enforcing</b> · ${c.pending||0} pending review · ${c.total||0} total`;
+  $('#rules').innerHTML = (d.rules||[]).map(r => `
+    <div class="rule ${r.enforcing?'on':'off'}">
+      <div class="top">
+        <span class="nm">${esc(r.name)}</span>
+        <span class="badge b-${esc(r.severity)}">${esc(r.severity)}</span>
+        <code>${esc(r.action)}</code>
+        <span class="muted" style="font-size:11.5px">from ${esc(r.policy)}</span>
+        <div class="switch">
+          <span class="muted" style="font-size:11.5px">${r.enforcing?'enforcing':'not enforcing'}</span>
+          <button class="btn sm ${r.enforcing?'danger':''}" onclick="toggleRule('${r.rule_id}',${r.enforcing?'false':'true'})">
+            ${r.enforcing?'Deactivate':'Activate'}
+          </button>
+        </div>
+      </div>
+      <div class="desc">${esc(r.description)}</div>
+      <div class="when">when ${esc(JSON.stringify(r.when))}${r.redacts?` · redacts: ${esc(r.redacts)}`:''}</div>
+    </div>`).join('') ||
+    '<p class="muted">No rules yet. Write or upload a policy above and the system will propose rules.</p>';
+}
+async function toggleRule(id, active){
+  const fd=new FormData(); fd.append('active', active);
+  await api('/api/rule/'+id+'/toggle',{method:'POST',body:fd});
+  loadRules();
+}
+$('#allon').onclick  = () => bulk(true);
+$('#alloff').onclick = () => bulk(false);
+async function bulk(active){
+  const d = await api('/api/policies');
+  for(const r of (d.rules||[])){
+    const fd=new FormData(); fd.append('active', active);
+    await api('/api/rule/'+r.rule_id+'/toggle',{method:'POST',body:fd});
+  }
+  toast(active?'All rules enforcing.':'All rules deactivated.'); loadRules();
+}
+
+/* ------------------------------------------------------------ integrations */
+
+/* ------------------------------------------------------- connect claude
+   There is no API to install a connector into somebody's claude.ai account:
+   the documented flow is manual. So this does the two things that ARE ours.
+   It hands over the exact values with nothing to transcribe, and it watches
+   for the connection to arrive, because the usual failure is not the paste,
+   it is not knowing whether the paste worked. */
+let claudePoll = null, claudeState = null;
+
+function copy(text, label){
+  navigator.clipboard.writeText(text)
+    .then(()=>toast(`${label} copied.`))
+    .catch(()=>toast('Copy failed. Select the text and copy it by hand.'));
+}
+
+async function loadClaude(){
+  let c;
+  try{ c = await api('/api/connect/claude'); }catch(e){ return; }
+  claudeState = c;
+  paintClaudeRow();
+  const step = (n,t,b) => `<div class="cstep"><div class="cn">${n}</div>
+      <div><div class="ct">${t}</div><div class="cb">${b}</div></div></div>`;
+
+  // Nothing is drawn once a connector is attached. A green banner saying
+  // "Connected." is a banner reporting the absence of a problem, on a panel
+  // whose steps are only there to reach that state; the row in the systems
+  // table already carries the badge, and the Audit tab carries the calls.
+  // The waiting state stays, because that one is telling you something you
+  // cannot otherwise see: the panel is live and will change under you.
+  const status = c.connected ? '' :
+    `<div class="cstat wait"><span class="spin"></span>
+       Waiting for a connector. This panel updates by itself the moment one arrives.</div>`;
+
+  const warn = c.public ? '' :
+    `<div class="cstat warn">This is a local address. Claude connects from Anthropic's
+       cloud, so it needs the public HTTPS URL to reach this server.</div>`;
+
+  // The panel re-renders on every poll. Without this, a section the operator
+  // opened snaps shut under them four seconds later, which is maddening while
+  // they are reading a deployment path.
+  const wasOpen = new Set([...document.querySelectorAll('#claudepane details')]
+    .filter(d => d.open).map(d => d.querySelector('summary')?.textContent.trim()));
+
+  // The connector is added ONCE by an Owner and then appears in every
+  // colleague's list, so the instructions were only ever for one person in the
+  // building. They are folded away rather than fronting the panel: on a server
+  // that is already connected, telling seventy people how to connect is telling
+  // them about a problem they do not have.
+  $('#claudepane').innerHTML = `
+    ${status}${warn}
+    <div id="pasting" style="display:none"></div>
+    <!-- On its own line. Beside the Skill it inherited that caption's opening
+         words, and a button labelled "Add the connector" sitting next to the
+         sentence "does not connect anything" is a contradiction a reader has to
+         stop and resolve. -->
+    <div class="row">
+      <button class="btn sm" onclick="startConnect()">Add the connector</button>
+      <span class="cb">Copies the address and opens Claude at the right dialog. Added
+        <b>once</b> by an Owner under Admin settings, it then appears in every
+        colleague's connector list on its own.</span>
+    </div>
+    <div class="row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2)">
+      <a class="btn sm ghost" href="/api/connect/skill.zip" download>Download the Skill</a>
+      <span class="cb">Optional, and it <b>does not connect anything</b>. It teaches Claude
+        how to read the corpus properly once the connector is there: catalogue first, what a
+        refusal means, and to report what was withheld rather than quietly returning less.
+        Settings, Skills, Upload a skill. <b>Per person</b>: claude.ai has no organisation
+        wide distribution for Skills, unlike connectors.</span>
+    </div>
+    <details class="cmore"><summary>I have a personal account, not an organisation</summary>
+      <div class="cb" style="margin:10px 0 8px">Same dialog, added just for you:
+        <b>Settings, Connectors, Add custom connector</b>.</div>
+      <div class="urlbox">
+        <code id="mcpurl">${esc(c.mcp_url)}</code>
+        <button class="btn sm ghost" onclick="copy('${c.mcp_url}','Address')">Copy</button>
+      </div>
+      <div class="csteps">
+        ${step(1,'Copy the address','The only value you need. Leave the OAuth Client ID blank: this server registers Claude automatically.')}
+        ${step(2,'Add it in Claude',
+          `<a href="${c.claude_dialog}" target="_blank" rel="noopener">Open the dialog</a>,
+           paste, and click Add.`)}
+        ${step(3,'Approve the access','Claude sends you back here to authorise. Then ask it something.')}
+      </div>
+    </details>
+    <!-- Everything below is developer tooling. Nobody in the twelve directorates
+         uses Claude Code, so it is one folded footnote rather than three sections
+         competing with the answer. -->
+    <details class="cmore"><summary>Developer tooling, for the four Claude Code licences</summary>
+      <div class="cb" style="margin:10px 0 8px">Not for the directorates: none of them
+        use Claude Code. Kept because IT does, and because a deployment script might.</div>
+      <div class="urlbox">
+        <code>${esc(c.cli)}</code>
+        <button class="btn sm ghost" onclick="copy('${c.cli.replace(/'/g,"\\'")}','Command')">Copy</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <a class="btn sm ghost" href="/api/connect/managed-mcp.json" download>managed-mcp.json</a>
+        <button class="btn sm ghost" onclick="agentToken()">Unattended install command</button>
+        <span class="cb">Pushed by Intune or Jamf, Claude Code loads only the servers you
+          approve. The web app reads no file.</span>
+      </div>
+      <div id="deploypaths"></div>
+      <div id="agenttok"></div>
+    </details>
+    ${c.clients.length ? `<div class="cclients">` +
+      `${c.clients.length} registered client${c.clients.length===1?'':'s'}, ` +
+      `${c.clients.filter(x=>x.live_tokens).length} holding a live token ` +
+      `<button class="btn xs ghost" onclick="resetClaude()">Revoke all</button></div>` : ''}`;
+  document.querySelectorAll('#claudepane details').forEach(d => {
+    if(wasOpen.has(d.querySelector('summary')?.textContent.trim())) d.open = true;
+  });
+  loadDeployPaths();
+}
+
+/* The single action, as close to one button as the platform allows.
+
+   Anthropic publishes no API and no install link for writing a connector into a
+   user's account: the documented flow is manual. So the paste cannot be removed.
+   Everything around it can be, and is. This puts the address on the clipboard,
+   opens Claude at the exact dialog, tells them the one keystroke to press, and
+   then polls until the connection actually appears. */
+async function startConnect(){
+  const c = claudeState;
+  if(!c) return;
+  const mac = /Mac|iP(hone|ad)/.test(navigator.platform || navigator.userAgent);
+  const key = mac ? '⌘V' : 'Ctrl V';
+
+  let copied = true;
+  try{ await navigator.clipboard.writeText(c.mcp_url); }
+  catch(e){ copied = false; }
+
+  // Opened AFTER the clipboard write: some browsers drop clipboard permission
+  // once focus leaves the document.
+  window.open(c.claude_dialog, '_blank', 'noopener');
+
+  const box = $('#pasting');
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div class="cstat wait" style="margin-top:14px">
+      <span class="spin"></span>
+      <div><b style="color:var(--ink)">Claude is open in a new tab.</b>
+        ${copied
+          ? `Press <kbd>${key}</kbd> in the address field, then Add.`
+          : `Paste this address, then Add: <code>${esc(c.mcp_url)}</code>`}
+        <div class="cb" style="margin-top:4px">This panel will say so by itself the
+          moment the connection lands. Nothing else to do here.</div>
+      </div>
+    </div>`;
+  // Tighter poll while somebody is mid flow, back to the idle rate afterwards.
+  clearInterval(claudePoll);
+  claudePoll = setInterval(async () => {
+    await loadClaude();
+    if(claudeState && claudeState.connected){ watchClaude(true); toast('Claude connected.'); }
+  }, 2000);
+}
+
+/* Fetched once and cached, then painted after every panel render. The panel
+   re-renders on each poll, so re-fetching static deployment paths four times a
+   minute would be pure waste. */
+let deployInfo = null;
+
+async function loadDeployPaths(){
+  const el = $('#deploypaths');
+  if(!el) return;
+  if(!deployInfo){
+    try{ deployInfo = await api('/api/connect/deployment'); }catch(e){ return; }
+  }
+  el.innerHTML = Object.entries(deployInfo.paths).map(([os, path]) =>
+      `<div class="urlbox" style="margin-bottom:7px"><span class="cb"
+         style="min-width:230px">${esc(os)}</span><code style="font-size:11.5px">${esc(path)}</code></div>`
+    ).join('') +
+    `<ul style="margin-top:10px">${deployInfo.notes.map(n=>`<li class="cb">${esc(n)}</li>`).join('')}</ul>`;
+}
+
+async function agentToken(){
+  const fd = new FormData();
+  fd.append('label', 'Agent install'); fd.append('ttl_days', '90');
+  const r = await api('/api/connect/agent-token', {method:'POST', body:fd});
+  const exp = new Date(r.expires_at*1000).toISOString().slice(0,10);
+  $('#agenttok').innerHTML = `
+    <div class="urlbox" style="margin-top:10px">
+      <code style="font-size:11.5px">${esc(r.command)}</code>
+      <button class="btn sm" onclick='copy(${JSON.stringify(r.command)},"Command")'>Copy</button>
+    </div>
+    <div class="cstat warn" style="margin-top:10px">
+      This line contains a credential. It expires ${exp} and can be revoked here at any
+      time, but it will sit in shell history and in whatever ran it, so treat it like a
+      password. Every call it makes is attributed to <b>${esc(r.label)}</b> in the record,
+      separately from a person.</div>
+    <details style="margin-top:10px"><summary class="cb" style="cursor:pointer">
+      Or commit it as <code>.mcp.json</code></summary>
+      <div class="urlbox" style="margin-top:8px"><code style="font-size:11.5px;white-space:pre-wrap"
+        >${esc(JSON.stringify(r.mcp_json, null, 2))}</code></div>
+      <div class="cb" style="margin-top:6px">Claude Code on the web reads this from the
+        repository, so everyone who clones it gets the server. Do not commit the token to
+        a repository anyone else can read.</div>
+    </details>`;
+}
+
+function paintClaudeRow(){
+  // The Claude row lives in the merged Sources table now. It is a CONSUMER
+  // listed among sources, so its status is its connection, not its registry
+  // entry.
+  const cell = document.querySelector('#srcrows tr[data-claude] td[data-k="reg"]');
+  if(!cell || !claudeState) return;
+  cell.innerHTML = claudeState.connected
+    ? '<span class="badge b-ready">connected</span>'
+    : '<span class="badge b-held">ready to connect</span>';
+}
+
+async function resetClaude(){
+  if(!confirm('Revoke every connector token? Claude will have to authorise again.')) return;
+  const r = await api('/api/connect/claude',{method:'POST'});
+  toast(`${r.revoked} token(s) revoked. The registrations stay in the record.`);
+  loadClaude();
+}
+
+function watchClaude(on){
+  // Null the handle, not just the timer. Leaving a stale id behind meant nothing
+  // could tell whether the panel was still watching, which is the one question
+  // this function exists to answer.
+  clearInterval(claudePoll); claudePoll = null;
+  if(on) claudePoll = setInterval(loadClaude, 4000);
+}
+
+async function loadInts(){
+  loadClaude();
+  const d = await api('/api/integrations');
+  const s = d.summary||{};
+  const cell=(n,l)=>`<div><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  let h = cell(s.total||0,'systems') + cell(s.enabled||0,'enabled');
+  Object.entries(s.by_mode||{}).forEach(([k,v])=>h+=cell(v,k.replace('_',' ')));
+  $('#intstats').innerHTML=h;
+  $('#ints').innerHTML = (d.integrations||[]).map(r=>`
+    <tr${r.name==='Claude'?' data-claude':''}>
+      <td data-k="system"><b>${esc(r.name)}</b></td>
+      <td data-k="vendor" class="muted">${esc(r.vendor)}</td>
+      <td data-k="intcategory">${esc(r.category)}</td>
+      <td data-k="route"><span class="badge b-mode-${esc(r.extraction_mode)}">${esc(r.extraction_mode).replace('_',' ')}</span></td>
+      <td data-k="auth" class="muted" style="font-size:11.5px">${esc(r.auth_type)}</td>
+      <td data-k="node"><code>${esc(r.graph_node||'—')}</code></td>
+      <td data-k="intstatus"><span class="badge b-${r.status==='available'?'ready':r.status==='manual'?'held':'processing'}">${esc(r.status)}</span></td>
+      <td data-k="action" class="right">${r.name==='Claude'
+        ? `<button class="btn sm" onclick="$('#claudecard').scrollIntoView({behavior:'smooth'})">Connect</button>`
+        : `<button class="btn sm ${r.enabled?'danger':'ghost'}"
+             onclick="toggleInt('${r.integration_id}',${r.enabled?'false':'true'})">${r.enabled?'Disable':'Enable'}</button>`}</td>
+    </tr>`).join('');
+  paintClaudeRow();
+}
+async function toggleInt(id,en){
+  const fd=new FormData(); fd.append('enabled',en);
+  const r=await api('/api/integration/'+id+'/toggle',{method:'POST',body:fd});
+  if(r.error) toast(r.error);
+  loadInts();
+}
+
+/* ------------------------------------------------------------------- audit */
+/* The ledger is column aligned with padding characters, which makes a line about
+   90 characters wide. On a 320px phone that is roughly 620px, so the two fields
+   an auditor actually wants — the action and its outcome — sat off the right
+   hand edge of a box you had to scroll sideways to read.
+
+   Alignment is worth paying for on a wide screen and worth nothing on a narrow
+   one, where there is no second column to align to. So the padding is dropped
+   below the breakpoint and each field takes its own line. Same data, same
+   order, same source; only the shape of the record changes. */
+const NARROW = window.matchMedia('(max-width:880px)');
+function auditRecord(e){
+  const actor = `${e.actor_kind||'?'} · ${e.actor_label||e.actor_id||'?'}`;
+  if(NARROW.matches){
+    return `${e.seq}  ${String(e.ts).replace('T',' ').slice(0,19)}  ${e.scope||'-'}\n`
+         + `   ${actor}\n`
+         + `   ${e.action||''} → ${e.outcome||'-'}`
+         + (e.detail ? `\n   ${e.detail}` : '');
+  }
+  return `${String(e.seq).padStart(4)}  ${e.ts}  ${String(e.scope||'-').padEnd(7)} \n      ${String(e.actor_kind||'?').padEnd(9)} ${String(e.actor_label||e.actor_id||'?').padEnd(38)} \n      ${String(e.action||'').padEnd(30)} ${(e.outcome||'').padEnd(9)} ${e.detail||''}`;
+}
+async function loadAudit(){
+  const d = await api('/api/audit?limit=200');
+  const i = d.integrity||{};
+  $('#chain').innerHTML = i.intact
+    ? `<div class="chain ok">✔ intact — ${i.entries} entries verified by recomputation</div>`
+    : `<div class="chain bad">✕ BROKEN at seq ${i.broken_at_seq}</div>`;
+  $('#auditlog').textContent = (d.entries||[]).map(auditRecord).join('\n');
+}
+/* Rotating a phone crosses the breakpoint, and a ledger rendered for the other
+   shape would sit there looking wrong until the tab was reopened. */
+NARROW.addEventListener('change', () => {
+  if($('#audit').classList.contains('active')) loadAudit();
+});
+
+loadDocs(); loadStats();
+mockTables();
+if(location.hash.length>1) showTab(location.hash.slice(1));
+
+/* Boot. A deep link means the visitor already knows where they are going, so the
+   tour stays out of the way; `#tour` forces it for a demo. */
+(function(){
+  // #tour opens it, #tour-2 opens it at step 2. Useful when demoing one part.
+  const m = location.hash.match(/^#tour(?:-(\d+))?$/);
+  let seen = false;
+  try{ seen = localStorage.getItem(SEEN) === '1'; }catch(e){}
+  if(m){ openIntro(); introTo(Number(m[1] || 1) - 1); }
+  else if(!seen && location.hash.length <= 1) openIntro();
+  else renderIntro();
+})();
+</script>
+</body>
+</html>
