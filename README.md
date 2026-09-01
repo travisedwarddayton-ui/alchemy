@@ -43,31 +43,65 @@ DuckDB entirely and it rebuilds from the ledger plus the objects.
 
 ## What this is for
 
-A small business misses dates and loses track of who can reach what, because the
-record is spread across tools nobody owns. The cost lands as fines, lapsed
-documents, and decisions made blind.
+**We keep foreign-run Spanish companies from missing the dates their gestor does
+not cover.**
 
-Three failures, one cause. There is no owned record, so:
+A gestor or asesoría files what they are engaged to file, which is usually the
+recurring tax and payroll cycle. Everything outside that engagement has no owner.
+For a company run from outside Spain, that unowned set is larger than for a local
+one and the consequences arrive in a language and a post box the owner is not
+watching:
 
-* **Dates go missing.** A renewal, a certificate, a notice period and an
-  insurance policy each sit inside a document, in a different tool, and the date
-  is only visible to whoever opens the file.
-* **Nobody can say who can reach what.** Not for people, and now not for the
-  assistants people have started pasting into either.
-* **Decisions are made blind**, because answering an ordinary question means
-  asking three colleagues which file is the current one.
+* **The notification nobody opened.** An electronic notice is legally served when
+  it is deposited, whether or not anyone read it, and the clock starts there.
+* **The document that lapsed.** A certificate, a licence, an insurance policy, a
+  lease notice period, a trademark, a power of attorney, a digital certificate,
+  a residence permit. Each one is a date inside a document, in a different tool,
+  visible only to whoever opens the file.
+* **The decision made blind**, because answering an ordinary question means
+  asking three people which file is the current one.
 
-What this does about it, and only this:
+The cost lands as fines, lapsed documents, and decisions made blind.
+
+**Do not assume the boundary, ask for it.** Which filings the gestor covers is an
+engagement, and it differs per client. The first question in a diagnostic is what
+their engagement letter actually lists, and everything else is the unowned set.
+
+### What is built, and the one thing that is not
 
 | The failure | What is built |
 |---|---|
-| The record is spread across tools nobody owns | One container that ingests any file, extracts it, and holds the result as the system of record. It **is** the warehouse |
-| Nobody can say who can reach what | Policy compiled from the company's own written policy, enforced server side, plus a governance report answering what the assistant reached, what it was refused, and whether the audit chain is intact |
-| Decisions made blind | Governed views and an MCP server, so an ordinary question is asked in plain language against approved data, and every answer carries its provenance |
-| Dates go missing | **Partly.** Every date in every document is extracted as an entity and is queryable today. **Nothing watches them.** There is no due date register, no threshold, and no alert. This is the next thing to build, and until it exists the product does not claim it |
+| The record is spread across tools nobody owns | One container that ingests any file, extracts it, and holds the result as the system of record. It **is** the warehouse, so a company with no warehouse qualifies |
+| Nobody can say who can reach what | Policy compiled from the company's own written policy and enforced server side, plus a governance report answering what the assistant reached, what it was refused, and whether the audit chain is intact |
+| Decisions made blind | Governed views and an MCP server, so an ordinary question is asked in plain language against approved data and every answer carries its provenance |
+| Dates go missing | **Not yet.** Every date in every document is extracted as an entity and is queryable today. **Nothing watches them.** There is no register, no threshold, no alert, and no notification inbox. This is the product's own promise and it is the next thing to build |
 
-The last row is the honest one. Say it that way to a prospect: the dates are all
-in one place and findable for the first time, and the watch is the next build.
+The last row is the promise in the first line of this section, and it is the one
+row that says not yet. Say it that way to a prospect: every date you have is in
+one place and findable for the first time, and the watch is what we are building.
+
+### Where this sits next to Sede
+
+`sede` already reads the Spanish administration itself: FNMT and DNIe certificate
+login, and ingest from AEAT, DEHú, Seguridad Social, DGT, Extranjería and the
+Ajuntament, with fourteen AEAT modelos modelled per persona in
+`src/agents/aeat/calendario/catalog.ts`. It is aimed at **personas**, an
+individual and their own obligations, and it is deployed.
+
+Two facts decide how these fit together, and neither is a matter of taste:
+
+1. **Sede's certificate is session only, by design.** The PKCS#12 lives in
+   process memory while the user is signed in and is dropped on logout, so there
+   is no cron, no unattended AEAT or DEHú refresh, and nothing survives a
+   container recreate. A promise to watch dates unattended cannot be built on
+   that without redesigning it.
+2. **Alchemy needs no certificate.** It watches a record the company gives it:
+   documents, and the connectors in `app/integrations.py`. That is precisely the
+   part that can run unattended.
+
+So the honest division is that Sede reads the state, Alchemy holds the record and
+keeps the clock. Whether they stay two products or become one is an open decision
+and it is recorded in `docs/STATE_20260901_ALCHEMY.md`, not settled here.
 
 ## Run it
 

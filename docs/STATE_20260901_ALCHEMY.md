@@ -13,14 +13,61 @@ what makes a company with no warehouse a qualified buyer.
 
 ## The value proposition, in Travis's words
 
+Stated first as the general case:
+
 > Small businesses miss dates and lose track of who can reach what, because the
 > record is spread across tools nobody owns, and the cost lands as fines, lapsed
 > documents, and decisions made blind.
 
-Three of those four are built today. **Dates are captured, not watched**: every
-date in every document is extracted as an entity and is queryable, and there is
-no due date register, no threshold and no alert. That gap is named in the README
-twice and kept out of the masthead on purpose. It is the first thing to build.
+Then narrowed, the same day, and this one is the positioning:
+
+> We keep foreign-run Spanish companies from missing the dates their gestor
+> doesn't cover.
+
+The narrow version is better in the way that matters: it names a buyer, it names
+the incumbent, and it says exactly where the incumbent stops. A gestor files what
+the engagement lists. The unowned set is everything else, and for a company run
+from outside Spain it is larger and it arrives in a language and a post box the
+owner is not watching.
+
+**Do not assume that boundary.** What a gestor covers differs per engagement, so
+the first diagnostic question is what the engagement letter actually lists.
+
+Three of the four failures are built today. **Dates are captured, not watched**:
+every date in every document is extracted as an entity and is queryable, and
+there is no register, no threshold, no alert and no notification inbox. That gap
+is now the product's own headline promise, which makes naming it honestly more
+important rather than less. It is named twice in the README, kept out of the
+masthead, and it is the next build.
+
+## Sede, and the decision that is open
+
+`sede` already reads the Spanish administration: FNMT and DNIe certificate login,
+ingest from AEAT, DEHú, Seguridad Social, DGT, Extranjería and the Ajuntament,
+fourteen AEAT modelos modelled per persona in
+`src/agents/aeat/calendario/catalog.ts`, deployed at sede.realtimedata.ai. Its
+`docs/INFORMATION_NEEDS.md` is already organised as filing deadlines, clocks
+already running, thresholds easy to miss, and life events with their own
+deadlines. That is the same subject as this positioning.
+
+Two facts decide how these fit, and neither is a preference:
+
+1. **Sede's certificate is session only, by design and by Travis's own call.**
+   The PKCS#12 is held in process memory while the user is signed in and dropped
+   on logout, so there is no cron and no unattended AEAT or DEHú refresh. A
+   promise to watch dates unattended cannot be built on that as it stands.
+2. **Alchemy needs no certificate.** It watches a record the company hands it,
+   documents plus the connectors in `app/integrations.py`, and that part can run
+   unattended.
+
+Sede is also scoped to **personas**, an individual and their obligations, with a
+hard rule that it must scale to about a thousand of them and that Travis's own
+situation is never the spec. This positioning is about **companies**.
+
+So the working division is: Sede reads the state, Alchemy holds the record and
+keeps the clock. **This is not settled.** Before the dates lane is built, decide
+whether it belongs here, in Sede, or in one product with two faces. Building it
+twice is the expensive mistake available right now.
 
 ## What was deliberately left behind
 

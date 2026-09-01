@@ -17,7 +17,7 @@ PRODUCT_NAME = os.getenv("PRODUCT_NAME", "Alchemy")
 # Shown under the word mark. It claims only what is built: the record and the
 # access control. Dates are captured and queryable, nothing watches them yet,
 # so the masthead does not say they are watched. See "What this is for".
-PRODUCT_TAGLINE = os.getenv("PRODUCT_TAGLINE", "What you have, and who can reach it")
+PRODUCT_TAGLINE = os.getenv("PRODUCT_TAGLINE", "Every date you have, in one place you own")
 ORG_NAME = os.getenv("ORG_NAME", "").strip()
 ORG_DESCRIPTION = os.getenv("ORG_DESCRIPTION", "").strip()   # one clause, no full stop
 ORG_MARK = (os.getenv("ORG_MARK", "AL").strip() or "AL")[:2]  # the badge in the header
