@@ -103,15 +103,21 @@ surface. **Anything fetched from a portal is a document**, so it lands in
 quarantine, is classified, is policed, and is promoted or refused like any other
 file, and the decision commits to the ledger.
 
-**One app, two runtimes inside it.** This side is 7,140 lines of Python; Sede is
-52,473 lines of TypeScript across 202 files, and what lives in that TypeScript is
-certificate handling, OCSP, browser automation and portal login graphs that are
-expensive and already correct. Rewriting them would be a rebuild, and it would put
-a due date engine through a second implementation. So Sede's engine runs as an
-internal container in the same compose, with no published port and no hostname,
-and answers this app on the internal network. The one piece that ports, because
-it is pure data and one pure function with no session or browser in it, is the
-obligation catalog and its recurrence engine, which belongs beside the register.
+**One app, two runtimes, one container.** This side is 7,140 lines of Python;
+Sede is 52,473 lines of TypeScript across 202 files, and what lives in that
+TypeScript is certificate handling, OCSP, browser automation and portal login
+graphs that are expensive and already correct. Rewriting them would be a rebuild,
+and it would put a due date engine through a second implementation. So the Node
+engine joins this image as another supervisord program, beside MinIO, a single
+`mongod`, one FalkorDB serving the graph and the queue and the tax corpus, and a
+Chromium exposing CDP on loopback for the agentic logins. Nothing but this app's
+own port leaves the container, and one volume holds all of it.
+
+It takes **no code change in Sede**, only four environment variables, because
+every one of those addresses is already env driven. The one piece that ports,
+because it is pure data and one pure function with no session or browser in it,
+is the obligation catalog and its recurrence engine, which belongs beside the
+register.
 
 The connectors are registered in `app/integrations.py` with mode `service` and
 node `sede:agents/...`, meaning the extractor already exists in this app's own

@@ -41,16 +41,69 @@ ontology projectors. Rewriting that in Python is not a rebrand, it is a rebuild,
 and it would put a due date engine through a second implementation, which is the
 one place a second implementation must never be.
 
-**So one app, two runtimes inside it.** One compose stack, one image set, one
-release:
+**So one app, two runtimes, and ONE CONTAINER.** Travis, 2026-09-01: *"Alchemy
+should be one docker container."* That is not a preference either, it is the
+qualifying claim: a company with no warehouse qualifies because the container
+ships one, and a product that arrives as six containers and a compose file is a
+project rather than a product.
 
-    alchemy            FastAPI, LangGraph, MCP, policy, ledger, DuckDB, MinIO
-      └── sede-engine  Node. Sessions, portals, projectors, Holded. Internal
-                       only: no published port, no hostname, no UI of its own
-      └── mongo, falkordb, redis, browserless   Sede's stores and its browser
+It already works this way. The image runs supervisord, and MinIO and the app are
+two programs under it. Sede adds four more:
 
-`sede-engine` answers Alchemy on the internal network and nothing else. It is a
-component, so it does not get a brand, a login page or a connector of its own.
+    supervisord
+      minio          object store            :9000 / console :9001
+      mongod         Sede's documents        :27017, loopback only
+      falkordb       graph AND queue AND     :6379, loopback only
+                     the tax corpus
+      chromium       CDP endpoint for the    :3000, loopback only
+                     agentic logins
+      sede-engine    Node. Sessions, portals, projectors, Holded
+      app            FastAPI, LangGraph, MCP, policy, ledger, DuckDB
+
+Nothing but the app's own port leaves the container.
+
+### And it takes no code change in Sede, only four environment variables
+
+This was checked in Sede's source rather than assumed:
+
+| Was | Becomes | Evidence |
+|---|---|---|
+| `MONGO_URI=mongodb://mongo:27017/sede` | `mongodb://127.0.0.1:27017/sede` | `src/core/db/mongo.ts` reads the env and already defaults to localhost |
+| `FALKORDB_HOST=falkordb` | `127.0.0.1` | env driven |
+| `REDIS_HOST=redis` | `127.0.0.1` | FalkorDB **is** Redis with a graph module, so one process serves the graph, the queue in `src/core/queue` and the tenant cache |
+| `BROWSERLESS_URL=ws://browserless:3000` | `http://127.0.0.1:3000` | `src/core/browser-cloud/browserless.ts` calls `chromium.connectOverCDP(BROWSERLESS_URL)`, and a local Chromium with `--remote-debugging-port` serves exactly that |
+
+Two facts that make this cheap and are worth keeping in mind:
+
+* **Sede uses no Mongo transactions, sessions or replica set.** A grep for
+  `startSession`, `withTransaction` and `replicaSet` returns nothing, so a plain
+  single `mongod` is sufficient. A replica set inside one container would not
+  have been.
+* **The tax corpus is a third store today**, `spain-tax-falkor` on 6390 with
+  39,733 nodes, reached by `SEDE_TAX_KB_URL`. FalkorDB holds many graphs in one
+  process, so it moves in as a second graph key. That is a dump and restore, and
+  it is the only data migration this consolidation needs.
+
+### What one container costs, stated rather than discovered later
+
+* **Image size.** Chromium, MongoDB, Node and Python in one image. Expect
+  something in the low gigabytes against the current image, and a slower first
+  build. Cache the layers in the order they change: system packages, then Node
+  modules, then Python wheels, then the source.
+* **Memory.** Chromium is the expensive one and it only needs to be up during an
+  agentic login. Start it under supervisord with `autostart=false` and have the
+  engine start it on demand, or accept the resident cost. Decide this
+  deliberately, because on a box whose 4090 is committed to vLLM the headroom is
+  not free.
+* **One process dying is not one container dying.** supervisord already restarts
+  per program, which is the existing design and the reason this shape holds at
+  six programs.
+* **One volume.** Everything persistent goes to `/data`: the ledger, DuckDB,
+  MinIO objects, and now `mongod`'s dbpath and FalkorDB's dump. One volume is one
+  backup, which is a real gain over five.
+
+`sede-engine` is a component, so it does not get a brand, a login page, a
+hostname or a connector of its own.
 
 ### What crosses the line, and in which direction
 

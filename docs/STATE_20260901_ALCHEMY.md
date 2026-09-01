@@ -71,9 +71,14 @@ of Sede." Then, on a draft that had described two products talking to each other
 
 So: one product, one repo, one deployment, one console, one system of record, one
 MCP surface. Sede is a component inside this app, like MinIO, with no hostname and
-no UI of its own, and `sede.realtimedata.ai` retires into it. One app with two
-runtimes inside it, because 52,473 lines of certificate handling, OCSP and portal
-automation do not get rewritten in Python to satisfy a diagram. Everything it
+no UI of its own, and `sede.realtimedata.ai` retires into it. One app, two runtimes, and
+**one Docker container**: 52,473 lines of certificate handling, OCSP and portal
+automation do not get rewritten in Python to satisfy a diagram, and they do not
+arrive as five extra containers either. The Node engine, `mongod`, FalkorDB and
+a Chromium join MinIO and the app as supervisord programs on loopback. Checked
+rather than assumed: it needs no code change in Sede, only four environment
+variables, because Sede uses no Mongo transactions or replica set and reaches its
+browser through `connectOverCDP` on an env driven URL. Everything it
 fetches goes through this pipeline and commits to this ledger. Full design in
 `docs/ARCHITECTURE_SEDE_MODULE.md`.
 
