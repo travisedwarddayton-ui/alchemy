@@ -11,25 +11,77 @@
 <meta name="theme-color" content="#0078d4">
 <title>{{ product }}</title>
 <style>
+/* ── the Microsoft house style, GROUNDED ────────────────────────────────────
+   Read off the live www.microsoft.com in a headless Chromium on 2026-09-01,
+   computed styles rather than a memory of them. What it returned:
+
+     body        Segoe UI Variable Text / Segoe UI / segoeui / Helvetica Neue
+                 16px, 24px line, letter-spacing -0.48px  (= -0.03em)
+     h1, h2      48px / 56px, weight 500, #0E1726, letter-spacing -1.2px
+     link, nav   #0067B8, underlined
+     button      #0078D4 on white text, radius 8px, 12px 17px, 15px / 600
+     surfaces    #FFFFFF, #F2F2F2, #0078D4, #0E1726
+     radii       201 elements at 0px, then 17 at 8px and 17 at 16px
+
+   So: structure is square, controls are 8. Note that differs slightly from the
+   August reading of "radius 0 everywhere"; this is what the page serves today.
+
+   Segoe UI is not licensed here, so SELAWIK is shipped with the app: Microsoft's
+   own metric compatible release, four weights, 180 KB, served from /static/fonts
+   rather than a CDN so the console renders the same offline. */
 :root{
-  /* PF purple carries the brand; a brighter violet carries interaction. */
-  /* House palette. The mark and the accent are the only brand surface in
-     this file, so a deployment recolours by changing these two values. */
-  --brand:#0078d4; --brand-soft:#E6EFFD;
-  --accent:#4C2FE0; --accent-hi:#3A1FC0; --accent-soft:#EEEBFD;
-  --bg:#ECECEF; --panel:#FFFFFF; --panel-2:#F7F7FA;
-  --line:#E2E2E9; --line-2:#EDEDF2;
-  --ink:#15151C; --ink-2:#3A3A48; --muted:#6B6B7B;
-  --ok:#137A45; --ok-bg:#E6F6EC;
-  --warn:#8A5A08; --warn-bg:#FDF3E0;
-  --bad:#A8143C; --bad-bg:#FCE9ED;
-  --sans:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;
-  --shadow:0 1px 2px rgba(20,20,40,.05), 0 1px 3px rgba(20,20,40,.04);
+  --brand:#0078D4;            /* the button and the accent */
+  --brand-hover:#106EBE;
+  --brand-press:#005A9E;
+  --link:#0067B8;             /* links and nav, a shade deeper than the button */
+  --brand-soft:#EFF6FC;
+  --accent:#0078D4; --accent-hi:#005A9E; --accent-soft:#EFF6FC;
+
+  --bg:#F2F2F2;               /* the page */
+  --panel:#FFFFFF;            /* every card and surface */
+  --panel-2:#FAFAFA;
+  --line:#E1DFDD; --line-2:#EDEBE9; --line-strong:#8A8886;
+
+  --ink:#0E1726;              /* headings */
+  --ink-2:#262626;            /* body copy */
+  --muted:#616161;            /* secondary */
+
+  --ok:#107C10;   --ok-bg:#DFF6DD;
+  --warn:#8A5300; --warn-bg:#FFF4CE;
+  --bad:#A4262C;  --bad-bg:#FDE7E9;
+
+  /* Segoe UI Variable is present on Windows 11, Segoe UI on older Windows, and
+     Selawik carries everyone else at the same metrics. */
+  --sans:"Segoe UI Variable Text","Segoe UI",Selawik,segoeui,
+         "Helvetica Neue",Helvetica,Arial,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",
+            Selawik,"Helvetica Neue",Helvetica,Arial,sans-serif;
+
+  --r:8px;                    /* controls and cards */
+  --r-sq:0;                   /* structure: sections, tables, bars */
+  --shadow:0 1px 2px rgba(0,0,0,.06), 0 2px 4px rgba(0,0,0,.04);
+  --shadow-hi:0 4px 12px rgba(0,0,0,.10), 0 1px 3px rgba(0,0,0,.06);
 }
+
+@font-face{font-family:Selawik;src:url("/static/fonts/selawk.ttf") format("truetype");
+  font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:Selawik;src:url("/static/fonts/selawksl.ttf") format("truetype");
+  font-weight:300;font-style:normal;font-display:swap}
+@font-face{font-family:Selawik;src:url("/static/fonts/selawksb.ttf") format("truetype");
+  font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:Selawik;src:url("/static/fonts/selawkb.ttf") format("truetype");
+  font-weight:600;font-style:normal;font-display:swap}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;
+/* The measured body: 16/24 at -0.03em. A console is denser than a marketing
+   page, so the SIZE is the app's and everything else is Microsoft's: the stack,
+   the negative tracking that makes Segoe sit tight, and the ink. */
+body{margin:0;background:var(--bg);color:var(--ink-2);font-family:var(--sans);
+  font-size:14px;line-height:1.5;letter-spacing:-.03em;
   -webkit-font-smoothing:antialiased}
-a{color:var(--accent);text-decoration:none}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}          /* links underline there, so here too */
+h1,h2,h3,h4{font-family:var(--display);color:var(--ink);letter-spacing:-.025em;
+  font-weight:600}
 
 /* --------------------------------------------------------------- left rail
    Nine destinations had outgrown a horizontal bar: it wrapped at laptop widths
@@ -46,63 +98,63 @@ header{background:#fff;border-right:1px solid var(--line);width:236px;flex-shrin
    is the NYU reading mode shape, one document, one conversation, a divider you
    can drag, and the passage you point at becomes the question. */
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:16px}
-.gcard{background:#fff;border:1px solid #e6e8ec;border-radius:12px;overflow:hidden;
+.gcard{background:#fff;border:1px solid #E1DFDD;border-radius:var(--r);overflow:hidden;
   cursor:pointer;display:flex;flex-direction:column;transition:box-shadow .16s,transform .16s}
 .gcard:hover{box-shadow:0 8px 26px rgba(16,16,16,.10);transform:translateY(-2px)}
 .gcard .thumb{height:120px;display:grid;place-items:center;background:linear-gradient(160deg,#f7f8fb,#eef1f7);
   font-size:34px;color:var(--brand);position:relative}
-.gcard .thumb .ext{position:absolute;bottom:8px;right:10px;font-size:10px;font-weight:800;
-  letter-spacing:.08em;color:#9aa0a6;text-transform:uppercase}
+.gcard .thumb .ext{position:absolute;bottom:8px;right:10px;font-size:10px;font-weight:600;
+  letter-spacing:.08em;color:#616161;text-transform:uppercase}
 .gcard .gb{padding:12px 13px 14px;display:flex;flex-direction:column;gap:7px;flex:1}
 .gcard .gt{font-size:13.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .gcard .gm{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
-.gpill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f1f3f7;color:#5f6368}
+.gpill{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:#F2F2F2;color:#616161}
 .gpill.s-personal,.gpill.s-special_category{background:#fdecec;color:#a4262c}
 .gpill.s-confidential{background:#fef3e2;color:#8a5300}
-.gpill.s-internal{background:#eef4fd;color:#2a4fa8}
+.gpill.s-internal{background:#eef4fd;color:#0067B8}
 .gpill.s-public{background:#e9f7ee;color:#137333}
-.gpill.locked{background:#f1f3f7;color:#5f6368}
+.gpill.locked{background:#F2F2F2;color:#616161}
 
 .reader{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:420px}
 .rhead{display:flex;align-items:center;gap:12px;padding-bottom:12px;flex-wrap:wrap}
-.rhead .rt{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.rhead .rt{font-size:15px;font-weight:600;overflow-wrap:anywhere}
 .rhead .sp{flex:1}
 .rsplit{flex:1;display:flex;min-height:0;--left-w:38%}
-.rdoc{flex:1;min-width:300px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;
+.rdoc{flex:1;min-width:300px;background:#fff;border:1px solid #E1DFDD;border-radius:var(--r);
   overflow:auto;padding:26px 30px}
 .rdoc iframe{width:100%;height:100%;border:0;display:block}
 .rdoc.frame{padding:0;overflow:hidden}
 .rgut{flex:0 0 10px;cursor:col-resize;display:grid;place-items:center}
-.rgut i{width:3px;height:44px;border-radius:2px;background:#dfe2e8;display:block}
+.rgut i{width:3px;height:44px;border-radius:2px;background:#E1DFDD;display:block}
 .rgut:hover i{background:var(--brand)}
-.rchat{width:var(--left-w);min-width:280px;background:#fff;border:1px solid #e6e8ec;border-radius:12px;
+.rchat{width:var(--left-w);min-width:280px;background:#fff;border:1px solid #E1DFDD;border-radius:var(--r);
   display:flex;flex-direction:column;overflow:hidden}
 .docsheet{user-select:text;font-size:14px;line-height:1.72;color:#1f2328;max-width:70ch}
 .docsheet p{margin:0 0 15px;white-space:pre-wrap}
 .docsheet .pmark{font-size:10px;color:#c4c8d0;user-select:none;margin-right:8px}
 .rmsgs{flex:1;overflow:auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:12px}
 .rmsg{max-width:92%;font-size:13.5px;line-height:1.6}
-.rmsg.you{align-self:flex-end;background:var(--brand);color:#fff;padding:9px 13px;border-radius:14px 14px 3px 14px}
-.rmsg.bot{align-self:flex-start;background:#f5f6f9;padding:11px 14px;border-radius:14px 14px 14px 3px;white-space:pre-wrap}
-.rmsg .cite{display:inline-block;font-size:10.5px;font-weight:700;color:var(--brand);
+.rmsg.you{align-self:flex-end;background:var(--brand);color:#fff;padding:9px 13px;border-radius:var(--r) 14px 3px 14px}
+.rmsg.bot{align-self:flex-start;background:#FAFAFA;padding:11px 14px;border-radius:var(--r) 14px 14px 3px;white-space:pre-wrap}
+.rmsg .cite{display:inline-block;font-size:10.5px;font-weight:600;color:var(--brand);
   background:var(--brand-soft);border-radius:4px;padding:0 5px;margin:0 2px}
-.rask{border-top:1px solid #eceef2;padding:11px;display:flex;gap:8px;align-items:flex-end}
-.rask textarea{flex:1;resize:none;border:1px solid #dfe2e8;border-radius:9px;padding:10px 12px;
+.rask{border-top:1px solid #EDEBE9;padding:11px;display:flex;gap:8px;align-items:flex-end}
+.rask textarea{flex:1;resize:none;border:1px solid #E1DFDD;border-radius:var(--r);padding:10px 12px;
   font-family:inherit;font-size:13.5px;max-height:120px;outline:0}
 .rask textarea:focus{border-color:var(--brand)}
 .rsel{padding:9px 12px;background:#fffbe9;border-bottom:1px solid #f2e7bf;font-size:12px;color:#6b5b16;
   display:flex;gap:8px;align-items:flex-start}
 .rsel b{flex:0 0 auto}
-.rsel .x{margin-left:auto;cursor:pointer;color:#9aa0a6;font-weight:700}
-.rwithheld{background:#fdf6f3;border:1px solid #f0d9cf;border-radius:10px;padding:16px 18px;
+.rsel .x{margin-left:auto;cursor:pointer;color:#616161;font-weight:600}
+.rwithheld{background:#fdf6f3;border:1px solid #f0d9cf;border-radius:var(--r);padding:16px 18px;
   font-size:13px;color:#8a3b1a;line-height:1.6}
-.selmenu{position:fixed;z-index:9999;background:#fff;border:1px solid #e2e2e2;border-radius:10px;
+.selmenu{position:fixed;z-index:9999;background:#fff;border:1px solid #e2e2e2;border-radius:var(--r);
   box-shadow:0 12px 34px rgba(0,0,0,.17);padding:5px;min-width:200px;display:flex;flex-direction:column}
 .selmenu[hidden]{display:none}
 .selmenu button{display:flex;align-items:center;gap:10px;background:none;border:0;font-family:inherit;
   font-size:13px;color:#1b1b1b;text-align:left;padding:8px 11px;border-radius:7px;cursor:pointer}
 .selmenu button:hover{background:var(--brand-soft);color:var(--brand)}
-.selmenu .cap{font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:#9aa0a6;padding:4px 11px 2px}
+.selmenu .cap{font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:#616161;padding:4px 11px 2px}
 @media (max-width:900px){
   /* Stacked, the document leads: on a phone you are reading first and asking
      second, so the pane you came for is not below the fold. */
@@ -121,7 +173,7 @@ header{background:#fff;border-right:1px solid var(--line);width:236px;flex-shrin
   text-decoration:none;white-space:nowrap;min-height:40px}
 .gbtn:hover{background:#f8f9fa;box-shadow:0 1px 3px rgba(60,64,67,.2)}
 .gbtn svg{width:18px;height:18px;display:block}
-.gbtn.ghost{font-weight:500;color:#5f6368}
+.gbtn.ghost{font-weight:500;color:#616161}
 .signlink{font-size:13px;font-weight:600;color:var(--brand);text-decoration:none;
   padding:8px 12px;border-radius:8px}
 .signlink:hover{background:var(--brand-soft)}
@@ -135,17 +187,17 @@ header{background:#fff;border-right:1px solid var(--line);width:236px;flex-shrin
 @media (max-width:760px){.who .whoami{display:none}.who{padding-right:8px}}
 header .brand{display:flex;align-items:center;gap:11px;flex-shrink:0;
   padding:19px 16px 17px;border-bottom:1px solid var(--line-2)}
-header .logo{width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;
-  display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:.5px;
+header .logo{width:36px;height:36px;border-radius:var(--r);background:var(--brand);color:#fff;
+  display:grid;place-items:center;font-weight:600;font-size:14px;letter-spacing:.5px;
   flex-shrink:0}
-header h1{margin:0;font-size:14px;font-weight:800;letter-spacing:.4px;color:var(--ink);
+header h1{margin:0;font-size:14px;font-weight:600;letter-spacing:.4px;color:var(--ink);
   text-transform:uppercase;line-height:1.2}
 header .sub{margin:2px 0 0;font-size:10.5px;color:var(--muted);font-weight:500}
 header .spacer{flex:1}
 header > .skip{margin:0;text-align:left;border-top:1px solid var(--line-2);
   padding:13px 18px !important}
 nav .grp{font-size:9.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);
-  font-weight:800;padding:15px 12px 6px}
+  font-weight:600;padding:15px 12px 6px}
 nav .grp:first-child{padding-top:6px}
 .pill{font-size:11.5px;padding:5px 12px;border-radius:999px;background:var(--panel-2);
   border:1px solid var(--line);color:var(--muted);font-weight:600;white-space:nowrap}
@@ -158,7 +210,7 @@ nav button{background:none;border:none;color:var(--ink-2);padding:9px 12px;font-
   font-weight:600;cursor:pointer;font-family:inherit;border-radius:8px;white-space:nowrap;
   display:flex;align-items:center;gap:10px;text-align:left}
 nav button .ic{width:16px;flex-shrink:0;text-align:center;font-size:13px;opacity:.75}
-nav button.active{color:var(--accent);background:var(--accent-soft);font-weight:700}
+nav button.active{color:var(--accent);background:var(--accent-soft);font-weight:600}
 nav button.active .ic{opacity:1}
 
 /* margin-inline:auto is load bearing. With flex:1 and a max-width but no auto
@@ -167,19 +219,20 @@ nav button.active .ic{opacity:1}
    left justified. Auto margins centre a flex item in the space it declined. */
 main{flex:1;min-width:0;padding:26px 28px 48px;max-width:1400px;margin-inline:auto}
 section{display:none} section.active{display:block}
-h2{font-size:19px;margin:0 0 4px;font-weight:750;letter-spacing:-.2px}
+/* 48/56 weight 500 on the live page. Scaled for a console, tracking kept. */
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:500;letter-spacing:-.025em}
 .lede{color:var(--muted);margin:0 0 18px;font-size:13.5px;line-height:1.5}
 
 /* -------------------------------------------------------------------- cards */
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;
   margin-bottom:16px;box-shadow:var(--shadow)}
 .card h3{margin:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:.13em;
-  color:var(--muted);font-weight:750}
+  color:var(--muted);font-weight:600}
 
-#drop{border:2px dashed #CFCFDB;border-radius:12px;padding:46px 20px;text-align:center;
+#drop{border:2px dashed #E1DFDD;border-radius:var(--r);padding:46px 20px;text-align:center;
   background:var(--panel-2);cursor:pointer;transition:.15s}
 #drop.over{border-color:var(--accent);background:var(--accent-soft)}
-#drop .big{font-size:16px;font-weight:700;margin-bottom:6px;color:var(--ink)}
+#drop .big{font-size:16px;font-weight:600;margin-bottom:6px;color:var(--ink)}
 #drop .small{color:var(--muted);font-size:12.5px}
 /* There is no drag and drop on a touch screen, so the instruction changes to
    the one that is true there. Same element, no JS, no device sniffing. */
@@ -188,17 +241,33 @@ h2{font-size:19px;margin:0 0 4px;font-weight:750;letter-spacing:-.2px}
 
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 label.fld{display:flex;flex-direction:column;gap:5px;font-size:10.5px;color:var(--muted);
-  text-transform:uppercase;letter-spacing:.1em;font-weight:700}
-select,input[type=text],input[type=password],textarea{background:#fff;border:1px solid var(--line);
-  color:var(--ink);border-radius:9px;padding:10px 12px;font-family:inherit;font-size:13.5px}
-select:focus,input:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+select,input[type=text],input[type=password],input[type=email],textarea{
+  background:#fff;border:1px solid var(--line-strong);color:var(--ink-2);
+  border-radius:var(--r);padding:10px 12px;font-family:inherit;font-size:13.5px;
+  letter-spacing:-.03em}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--brand);
+  box-shadow:0 0 0 1px var(--brand)}
 textarea{width:100%;min-height:120px;resize:vertical;line-height:1.5}
 
-button.btn{background:var(--accent);color:#fff;border:none;border-radius:9px;padding:10px 18px;
-  font-weight:700;cursor:pointer;font-family:inherit;font-size:13.5px}
-button.btn.ghost{background:#fff;color:var(--accent);border:1px solid #CFC7F5}
-button.btn.sm{padding:6px 12px;font-size:12.5px;border-radius:8px}
-button.btn.xs{padding:3px 9px;font-size:11px;border-radius:6px;font-weight:700}
+/* MEASURED: #0078D4, white, radius 8, padding 12px 17px, 15px at weight 600,
+   no border. The console runs one size down; everything else is theirs. */
+.btn,button.btn,a.btn{background:var(--brand);color:#fff;border:1px solid var(--brand);
+  border-radius:var(--r);padding:9px 17px;font-weight:600;cursor:pointer;
+  font-family:inherit;font-size:13.5px;letter-spacing:-.03em;
+  display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn:hover,button.btn:hover,a.btn:hover{background:var(--brand-hover);
+  border-color:var(--brand-hover);color:#fff;text-decoration:none}
+.btn:active,button.btn:active{background:var(--brand-press);border-color:var(--brand-press)}
+/* The secondary on that page is a square outline, not a tinted fill. */
+.btn.ghost,button.btn.ghost,a.btn.ghost{background:#fff;color:var(--ink-2);
+  border:1px solid var(--line-strong)}
+.btn.ghost:hover,button.btn.ghost:hover,a.btn.ghost:hover{background:var(--bg);
+  color:var(--ink);border-color:var(--ink)}
+.btn.sm,button.btn.sm,.btn-sm{padding:6px 12px;font-size:12.5px}
+.btn.xs,button.btn.xs{padding:3px 9px;font-size:11px;font-weight:600}
+.btn[disabled],button.btn[disabled]{background:#F3F2F1;border-color:#F3F2F1;
+  color:#A19F9D;cursor:default}
 
 /* Hover states belong behind a hover query. On a touch screen the browser fakes
    :hover on tap and then leaves it stuck on the last thing touched, so a tapped
@@ -226,15 +295,15 @@ button.btn.danger{background:var(--bad);color:#fff}
 /* ------------------------------------------------------------------- tables */
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;color:var(--muted);font-size:10.5px;text-transform:uppercase;
-  letter-spacing:.1em;font-weight:750;padding:0 12px 10px 0;border-bottom:1px solid var(--line)}
+  letter-spacing:.1em;font-weight:600;padding:0 12px 10px 0;border-bottom:1px solid var(--line)}
 td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line-2);vertical-align:middle;
   color:var(--ink-2)}
 td b{color:var(--ink);font-weight:650}
 
-.badge{display:inline-block;padding:3px 9px;border-radius:6px;font-size:10.5px;font-weight:750;
+.badge{display:inline-block;padding:3px 9px;border-radius:4px;font-size:10.5px;font-weight:600;
   letter-spacing:.03em;text-transform:uppercase}
 .b-public{background:var(--ok-bg);color:var(--ok)}
-.b-internal{background:#E9EEFB;color:#2A4FA8}
+.b-internal{background:#EFF6FC;color:#0067B8}
 .b-confidential{background:var(--warn-bg);color:var(--warn)}
 .b-personal{background:var(--bad-bg);color:var(--bad)}
 .b-special_category{background:#F7DCE4;color:#8A0F30}
@@ -248,43 +317,43 @@ td b{color:var(--ink);font-weight:650}
 .b-block{background:var(--bad-bg);color:var(--bad)}
 .b-warn{background:var(--warn-bg);color:var(--warn)}
 .b-mode-direct{background:var(--ok-bg);color:var(--ok)}
-.b-mode-api{background:#E9EEFB;color:#2A4FA8}
+.b-mode-api{background:#EFF6FC;color:#0067B8}
 .b-mode-on_premise{background:var(--warn-bg);color:var(--warn)}
 .b-mode-upload{background:var(--accent-soft);color:var(--accent)}
 
 /* --------------------------------------------------------------------- stat */
 .stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.stat > div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:15px 17px}
-.stat .n{font-size:27px;font-weight:800;color:var(--accent);line-height:1;letter-spacing:-.5px}
+.stat > div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:15px 17px}
+.stat .n{font-size:27px;font-weight:600;color:var(--accent);line-height:1;letter-spacing:-.5px}
 .stat .l{font-size:11px;color:var(--muted);margin-top:6px;text-transform:uppercase;
   letter-spacing:.08em;font-weight:650}
 
 /* -------------------------------------------------------------------- rules */
-.rule{border:1px solid var(--line);border-radius:11px;padding:16px 18px;margin-bottom:11px;
+.rule{border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:11px;
   background:#fff;box-shadow:var(--shadow)}
 .rule.on{border-left:4px solid var(--accent)}
 .rule.off{border-left:4px solid #D6D6E0;background:var(--panel-2)}
 .rule .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.rule .nm{font-weight:750;font-size:14px;color:var(--ink)}
+.rule .nm{font-weight:600;font-size:14px;color:var(--ink)}
 .rule .desc{color:var(--ink-2);margin:8px 0;font-size:13px;line-height:1.55}
 .rule code,code{background:var(--panel-2);border:1px solid var(--line);padding:2px 7px;
-  border-radius:6px;font-size:11.5px;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
+  border-radius:4px;font-size:11.5px;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
 .rule .when{font-size:11.5px;color:var(--muted);margin-top:8px;font-family:ui-monospace,Menlo,monospace}
 .switch{margin-left:auto;display:flex;align-items:center;gap:10px}
 
 .log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;background:var(--panel-2);
-  border:1px solid var(--line);border-radius:9px;padding:13px;max-height:340px;overflow:auto;
+  border:1px solid var(--line);border-radius:var(--r);padding:13px;max-height:340px;overflow:auto;
   white-space:pre-wrap;color:var(--ink-2);line-height:1.6}
 .muted{color:var(--muted)}
 .right{text-align:right}
-.chain{padding:11px 14px;border-radius:9px;font-size:13px;font-weight:700}
+.chain{padding:11px 14px;border-radius:var(--r);font-size:13px;font-weight:600}
 .chain.ok{background:var(--ok-bg);color:var(--ok)}
 .chain.bad{background:var(--bad-bg);color:var(--bad)}
 #toast{position:fixed;right:22px;bottom:22px;background:#fff;border:1px solid var(--line);
-  border-left:4px solid var(--accent);color:var(--ink);padding:14px 18px;border-radius:10px;
+  border-left:4px solid var(--accent);color:var(--ink);padding:14px 18px;border-radius:var(--r);
   display:none;z-index:99;max-width:390px;font-size:13.5px;box-shadow:0 8px 24px rgba(20,20,40,.12)}
 .tag{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);
-  font-weight:750;display:block;margin-top:3px}
+  font-weight:600;display:block;margin-top:3px}
 
 /* ==================================================================== INTRO
    The first thing a new visitor sees. Three steps, because the product is
@@ -296,9 +365,9 @@ td b{color:var(--ink);font-weight:650}
 body.locked{overflow:hidden}
 
 #intro .bar{display:flex;align-items:center;gap:12px;padding:20px 28px;flex-shrink:0}
-#intro .bar .logo{width:36px;height:36px;border-radius:9px;background:var(--brand);color:#fff;
-  display:grid;place-items:center;font-weight:800;font-size:14px}
-#intro .bar h1{margin:0;font-size:15px;font-weight:800;letter-spacing:.4px;text-transform:uppercase}
+#intro .bar .logo{width:36px;height:36px;border-radius:var(--r);background:var(--brand);color:#fff;
+  display:grid;place-items:center;font-weight:600;font-size:14px}
+#intro .bar h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.4px;text-transform:uppercase}
 #intro .bar .sub{margin:1px 0 0;font-size:11px;color:var(--muted);font-weight:500}
 #intro .bar .sp{flex:1}
 #intro .skip{background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;
@@ -310,52 +379,53 @@ body.locked{overflow:hidden}
 #intro .slide.on{display:block}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
-#intro .step{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;font-weight:750;
+#intro .step{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;font-weight:600;
   color:var(--accent);margin:0 0 10px}
-#intro h2{font-size:34px;line-height:1.12;font-weight:800;letter-spacing:-.8px;margin:0 0 12px}
+/* Their display headings are weight 500, not black. */
+#intro h2{font-size:34px;line-height:1.12;font-weight:500;letter-spacing:-.025em;margin:0 0 12px}
 #intro .say{font-size:15.5px;line-height:1.55;color:var(--ink-2);margin:0 auto 26px;max-width:60ch}
-#intro .say b{color:var(--ink);font-weight:700}
+#intro .say b{color:var(--ink);font-weight:600}
 
 .viz{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;
   box-shadow:0 4px 20px rgba(20,20,40,.06);text-align:left}
 
 /* step 1: arrival */
-.dropmock{border:2px dashed #CFCFDB;border-radius:12px;padding:30px 20px;text-align:center;
+.dropmock{border:2px dashed #E1DFDD;border-radius:var(--r);padding:30px 20px;text-align:center;
   background:var(--panel-2)}
-.dropmock .big{font-size:16px;font-weight:750;color:var(--ink)}
+.dropmock .big{font-size:16px;font-weight:600;color:var(--ink)}
 .dropmock .small{font-size:12.5px;color:var(--muted);margin-top:6px;
   max-width:52ch;margin-left:auto;margin-right:auto;line-height:1.5}
 .fchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
-.fchip{font-size:11px;font-weight:750;padding:5px 11px;border-radius:7px;letter-spacing:.04em;
+.fchip{font-size:11px;font-weight:600;padding:5px 11px;border-radius:7px;letter-spacing:.04em;
   background:var(--accent-soft);color:var(--accent)}
 .qbar{display:flex;align-items:center;gap:10px;margin-top:16px;padding:11px 14px;
-  background:var(--warn-bg);border-radius:9px;font-size:12.5px;color:var(--warn);font-weight:650}
+  background:var(--warn-bg);border-radius:var(--r);font-size:12.5px;color:var(--warn);font-weight:650}
 
 /* step 2: the pipeline */
 .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
-.fstep{flex:1;min-width:150px;padding:14px 15px;border:1px solid var(--line);border-radius:11px;
+.fstep{flex:1;min-width:150px;padding:14px 15px;border:1px solid var(--line);border-radius:var(--r);
   background:var(--panel-2)}
 .fstep .n{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
-  font-weight:750;margin-bottom:6px}
-.fstep .t{font-size:13.5px;font-weight:750;color:var(--ink);margin-bottom:6px}
+  font-weight:600;margin-bottom:6px}
+.fstep .t{font-size:13.5px;font-weight:600;color:var(--ink);margin-bottom:6px}
 .fstep .d{font-size:11.5px;color:var(--muted);line-height:1.45}
 .farrow{display:grid;place-items:center;color:#C4C4D2;font-size:19px;padding:0 9px;flex-shrink:0}
 .outcomes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
-.oc{border-radius:11px;padding:13px 15px;border:1px solid transparent}
+.oc{border-radius:var(--r);padding:13px 15px;border:1px solid transparent}
 .oc.good{background:var(--ok-bg)} .oc.bad{background:var(--bad-bg)}
-.oc .h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;margin-bottom:5px}
+.oc .h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;margin-bottom:5px}
 .oc.good .h{color:var(--ok)} .oc.bad .h{color:var(--bad)}
 .oc .d{font-size:12px;line-height:1.5;color:var(--ink-2)}
 
 /* step 3: the assistant */
-.chat{background:var(--panel-2);border-radius:12px;padding:18px}
+.chat{background:var(--panel-2);border-radius:var(--r);padding:18px}
 .bub{max-width:76%;padding:11px 15px;border-radius:13px;font-size:13.5px;line-height:1.5}
 .bub.you{margin-left:auto;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
 .bub.it{background:#fff;border:1px solid var(--line);color:var(--ink-2);margin-top:11px;
   border-bottom-left-radius:5px;max-width:88%}
 .bub.it b{color:var(--ink)}
 .prov{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.prov span{font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:6px;
+.prov span{font-size:10.5px;font-weight:600;padding:4px 10px;border-radius:4px;
   background:#fff;border:1px solid var(--line);color:var(--muted)}
 .prov span.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
 .prov span.no{background:var(--bad-bg);color:var(--bad);border-color:transparent}
@@ -363,7 +433,7 @@ body.locked{overflow:hidden}
 #intro .foot{display:flex;align-items:center;justify-content:center;gap:18px;
   padding:0 28px 30px;flex-shrink:0}
 #intro .dots{display:flex;gap:7px}
-#intro .dot{width:8px;height:8px;border-radius:50%;background:#CFCFDB;border:none;padding:0;
+#intro .dot{width:8px;height:8px;border-radius:50%;background:#E1DFDD;border:none;padding:0;
   cursor:pointer;transition:.2s}
 #intro .dot.on{background:var(--accent);width:24px;border-radius:4px}
 
@@ -483,7 +553,7 @@ body.locked{overflow:hidden}
   .tbl thead{display:none}
   .tbl,.tbl tbody{display:block;width:100%}
   .tbl tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:7px 8px;
-    border:1px solid var(--line);border-radius:11px;background:#fff;
+    border:1px solid var(--line);border-radius:var(--r);background:#fff;
     padding:13px;margin-bottom:10px;box-shadow:var(--shadow)}
   .tbl tbody tr::before{content:"";order:5;flex:0 0 100%;height:0}
   .tbl tbody td{display:inline-flex;align-items:center;flex:0 0 auto;
@@ -494,7 +564,7 @@ body.locked{overflow:hidden}
   /* line 1: what this row is */
   .tbl td[data-k=file],.tbl td[data-k=system]{order:0;flex:0 0 100%;display:block;
     font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
-  .tbl td[data-k=file] b,.tbl td[data-k=system] b{font-weight:700}
+  .tbl td[data-k=file] b,.tbl td[data-k=system] b{font-weight:600}
 
   /* line 2: the governance state, and the one control that changes it */
   .tbl td[data-k=status]{order:1}
@@ -503,7 +573,7 @@ body.locked{overflow:hidden}
   .tbl td[data-k=intstatus]{order:2}
   .tbl td[data-k=pii]{order:3}
   .tbl td[data-k=pii]::before{content:"PII";font-size:9.5px;letter-spacing:.1em;
-    font-weight:750;color:var(--muted);margin-right:5px}
+    font-weight:600;color:var(--muted);margin-right:5px}
   /* "PII no" is true of almost every document, so on a phone it is thirteen
      repetitions of a non-event crowding out the one row where it matters. The
      absence of the marker is the answer; the badge is kept for the positive
@@ -576,7 +646,7 @@ body.locked{overflow:hidden}
   #intro .dot,#intro .dot.on{width:44px;height:44px;background:none;border-radius:0;
     display:grid;place-items:center}
   #intro .dot::before{content:"";width:9px;height:9px;border-radius:50%;
-    background:#CFCFDB;transition:.2s}
+    background:#E1DFDD;transition:.2s}
   #intro .dot.on::before{background:var(--accent);width:24px;border-radius:4px}
 }
 
@@ -614,68 +684,68 @@ body.locked{overflow:hidden}
   #intro .say{margin-bottom:14px}
 }
 /* ------------------------------------------------------------ connect claude */
-.cstat{padding:11px 14px;border-radius:9px;font-size:13px;margin-bottom:13px;line-height:1.5}
+.cstat{padding:11px 14px;border-radius:var(--r);font-size:13px;margin-bottom:13px;line-height:1.5}
 .cstat.ok{background:var(--ok-bg);color:var(--ok)}
 .cstat.ok b{color:var(--ok)}
 .cstat.wait{background:var(--panel-2);color:var(--muted);display:flex;align-items:center;gap:9px}
 .cstat.warn{background:var(--warn-bg);color:var(--warn)}
-.spin{width:12px;height:12px;border-radius:50%;border:2px solid #CFCFDB;
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid #E1DFDD;
   border-top-color:var(--accent);animation:sp .8s linear infinite;flex-shrink:0}
 @keyframes sp{to{transform:rotate(360deg)}}
 .urlbox{display:flex;align-items:center;gap:10px;background:var(--panel-2);
-  border:1px solid var(--line);border-radius:9px;padding:9px 9px 9px 13px;flex-wrap:wrap}
+  border:1px solid var(--line);border-radius:var(--r);padding:9px 9px 9px 13px;flex-wrap:wrap}
 .urlbox code{flex:1;background:none;border:none;padding:0;font-size:13px;color:var(--ink);
   word-break:break-all}
 .csteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
 .cstep{display:flex;gap:11px;align-items:flex-start}
 .cn{width:23px;height:23px;border-radius:50%;background:var(--accent);color:#fff;flex-shrink:0;
-  display:grid;place-items:center;font-size:11.5px;font-weight:800}
-.ct{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:3px}
+  display:grid;place-items:center;font-size:11.5px;font-weight:600}
+.ct{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:3px}
 .cb{font-size:12px;color:var(--muted);line-height:1.5}
 kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
-  padding:1px 7px;font-size:12px;font-family:inherit;font-weight:700;color:var(--ink)}
+  padding:1px 7px;font-size:12px;font-family:inherit;font-weight:600;color:var(--ink)}
 .cmore{margin-top:15px} .cmore summary{cursor:pointer;font-size:12.5px;color:var(--accent);font-weight:650}
 .cclients{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2);
   font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* ================================================================== PREVIEW
    Mock-up surfaces. Badged, tinted and non interactive on purpose: a mock that
    passes for working software is how a demo becomes a promise nobody made. */
-.pv{position:relative;border:1px solid var(--line);border-left:3px solid #C9BEF0;
+.pv{position:relative;border:1px solid var(--line);border-left:3px solid #C7E0F4;
   background:#FBFAFF}
 .pvb{display:inline-block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;
-  font-weight:800;color:#fff;background:var(--accent);padding:3px 9px;border-radius:5px;
+  font-weight:600;color:#fff;background:var(--accent);padding:3px 9px;border-radius:5px;
   vertical-align:middle;margin-left:9px}
 .pvb.soon{background:#8A5A08}
 .pvnote{font-size:11.5px;color:var(--muted);font-style:italic;margin-top:9px;
   padding-top:9px;border-top:1px dashed var(--line)}
-.gapref{font-size:10px;color:var(--accent);font-weight:750;letter-spacing:.06em}
+.gapref{font-size:10px;color:var(--accent);font-weight:600;letter-spacing:.06em}
 
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
-.kv div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.kv .n{font-size:22px;font-weight:800;color:var(--accent);line-height:1}
+.kv div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kv .n{font-size:22px;font-weight:600;color:var(--accent);line-height:1}
 .kv .l{font-size:10.5px;color:var(--muted);margin-top:5px;text-transform:uppercase;
   letter-spacing:.07em;font-weight:650}
 
 .bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;min-width:90px}
 .bar i{display:block;height:100%;background:var(--accent)}
 .bar.ok i{background:var(--ok)} .bar.warn i{background:var(--warn)} .bar.bad i{background:var(--bad)}
-.fresh{font-size:11px;font-weight:700}
+.fresh{font-size:11px;font-weight:600}
 .fresh.ok{color:var(--ok)} .fresh.warn{color:var(--warn)} .fresh.bad{color:var(--bad)}
-.chip{display:inline-block;font-size:10px;font-weight:750;padding:2px 8px;border-radius:5px;
+.chip{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:5px;
   background:var(--panel-2);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 th.pvcol,td.pvcol{background:#FAF9FE}
 th.pvcol{color:var(--accent)}
-.chip.doc{background:#E9EEFB;color:#2A4FA8} .chip.txn{background:#E6EFFD;color:var(--brand)}
+.chip.doc{background:#EFF6FC;color:#0067B8} .chip.txn{background:#EFF6FC;color:var(--brand)}
 /* =================================================================== LINEAGE
    Drawn at natural size and panned, rather than scaled to fit. Seven stages of
    card sized nodes do not fit a laptop, and shrinking them to fit is how a
    lineage diagram becomes decoration: the labels go first, and a node you
    cannot read is a node you cannot audit. */
-#lin{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;
+#lin{width:100%;background:#fff;border:1px solid var(--line);border-radius:var(--r);
   padding:10px;overflow-x:auto;overscroll-behavior-x:contain}
 #lin svg{display:block;margin-inline:auto}
 .lncount{font-size:12px;color:var(--muted);font-weight:600;margin:0 0 10px}
-.lncount b{color:var(--ink-2);font-weight:700}
+.lncount b{color:var(--ink-2);font-weight:600}
 /* A hard right edge on a scrolling diagram reads as the end of the diagram.
    The fade says there is more, and it is removed once there is not. */
 .linscroll{position:relative}
@@ -688,23 +758,23 @@ th.pvcol{color:var(--accent)}
 .ln-grp{fill:#FCFCFE;stroke:#CFC9E6;stroke-width:1.3;stroke-dasharray:5 4}
 .ln-gchip{fill:#fff}
 .ln-glab{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
-  fill:var(--accent);font-weight:800}
+  fill:var(--accent);font-weight:600}
 .ln-gn{font-size:9.5px;fill:var(--muted);font-weight:650;letter-spacing:0}
 .ln-card{fill:#fff;stroke:#E4E2EE;stroke-width:1.2}
 .ln-node:hover .ln-card{stroke:var(--accent)}
 .ln-node{cursor:default}
-.ln-node .nlab{font-size:12.5px;font-weight:750;fill:var(--ink)}
+.ln-node .nlab{font-size:12.5px;font-weight:600;fill:var(--ink)}
 .ln-node .nsub{font-size:10.5px;fill:var(--muted);font-weight:600}
-.ln-node .nnum{font-size:11.5px;font-weight:800}
-.ln-node .nico{font-size:14px;font-weight:700;text-anchor:middle}
+.ln-node .nnum{font-size:11.5px;font-weight:600}
+.ln-node .nico{font-size:14px;font-weight:600;text-anchor:middle}
 .ln-junc{fill:#fff;stroke:#B9B3D4;stroke-width:1.3}
-.ln-juncb{stroke:#8F86C9;stroke-width:1.4}
+.ln-juncb{stroke:#8A8886;stroke-width:1.4}
 .ln-edge{fill:none;stroke-width:1.5}
 .ln-elab{font-size:9px;fill:var(--muted);font-weight:650}
-.ln-flow{stroke:#C7C4DA} .ln-branch{stroke:#8F86C9;stroke-dasharray:4 3}
+.ln-flow{stroke:#E1DFDD} .ln-branch{stroke:#8A8886;stroke-dasharray:4 3}
 .ln-deny{stroke:var(--bad)} .ln-hold{stroke:var(--warn)} .ln-ok{stroke:var(--ok)}
-.ln-evidence{stroke:#B9A6E8;stroke-dasharray:2 4}
-.ln-planned{stroke:#D8D5E4;stroke-dasharray:2 5}
+.ln-evidence{stroke:#C7E0F4;stroke-dasharray:2 4}
+.ln-planned{stroke:#EDEBE9;stroke-dasharray:2 5}
 .lnkey{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:var(--muted)}
 .lnkey span{display:flex;align-items:center;gap:6px}
 .lnkey i{width:20px;height:0;border-top:2px solid;display:inline-block}
@@ -851,7 +921,7 @@ th.pvcol{color:var(--accent)}
             </a>
           {% else %}
             <div class="authnow">
-              <div class="ok" style="background:#9aa0a6">&#33;</div>
+              <div class="ok" style="background:#616161">&#33;</div>
               <div>
                 <b>Sign in is not configured</b>
                 <span>Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and register
@@ -1113,13 +1183,13 @@ th.pvcol{color:var(--accent)}
     <h3>Transformations and branches</h3>
     <div class="linscroll"><div id="lin"></div></div>
     <div class="lnkey">
-      <span><i style="border-color:#C7C4DA"></i> flow</span>
-      <span><i style="border-color:#8F86C9;border-top-style:dashed"></i> branch</span>
+      <span><i style="border-color:#E1DFDD"></i> flow</span>
+      <span><i style="border-color:#8A8886;border-top-style:dashed"></i> branch</span>
       <span><i style="border-color:var(--ok)"></i> promoted</span>
       <span><i style="border-color:var(--warn)"></i> held</span>
       <span><i style="border-color:var(--bad)"></i> refused</span>
-      <span><i style="border-color:#B9A6E8;border-top-style:dotted"></i> evidence</span>
-      <span><i style="border-color:#D8D5E4;border-top-style:dotted"></i> not built</span>
+      <span><i style="border-color:#C7E0F4;border-top-style:dotted"></i> evidence</span>
+      <span><i style="border-color:#EDEBE9;border-top-style:dotted"></i> not built</span>
     </div>
     <div class="pvnote">The refusal edges are the point. A lineage view showing only
       the happy path hides the two things an auditor came to see: what was refused,
@@ -1287,6 +1357,13 @@ function introGo(d){
   if(islide + d >= n) return closeIntro('upload');
   introTo(islide + d);
 }
+/* A hash typed, pasted or linked AFTER the page is up. Without this, #signin
+   only worked on a cold load, so the link in the masthead worked and a bookmark
+   opened in a tab that was already showing something did not. */
+window.addEventListener('hashchange', () => {
+  if(location.hash === '#signin') openSignIn();
+});
+
 /* The way back to the account page for anyone who skipped the tour. */
 function openSignIn(){
   const n = document.querySelectorAll('#intro .slide').length;
@@ -1479,11 +1556,11 @@ async function loadSemGrain(){
    constant and edges are cubic beziers, so a branch reads as a branch rather
    than as a corner. Everything is positioned from the live payload. */
 const LN_FILL = {
-  source:['#F1EEFD','#C9BEF0'], stage:['#FFFFFF','#DEDCE9'],
+  source:['#EFF6FC','#C7E0F4'], stage:['#FFFFFF','#DEDCE9'],
   store:['#F5F4FA','#D3D0E2'],  model:['#EEF2FD','#B9C6EC'],
   gate:['#FFF8E9','#E8D3A2'],   ok:['#E9F7EF','#9FD6B6'],
   deny:['#FDECF1','#EFAFC0'],   hold:['#FDF3E2','#E4C68C'],
-  view:['#F1EEFD','#C9BEF0'],   evidence:['#F6F0FF','#C6ADEE'],
+  view:['#EFF6FC','#C7E0F4'],   evidence:['#F6F0FF','#C6ADEE'],
   consumer:['#EDEBFC','#B3A7EE'],planned:['#FBFBFD','#E4E2EC'],
 };
 const LN_TXT = {ok:'var(--ok)',deny:'var(--bad)',hold:'var(--warn)',
@@ -1492,15 +1569,15 @@ const LN_TXT = {ok:'var(--ok)',deny:'var(--bad)',hold:'var(--warn)',
 // dollar sign next to two opening braces, which Jinja reads as a print
 // statement and the whole page 500s. Keep object literals out of ${...}.
 const LN_ARROW = {deny:'var(--bad)', hold:'var(--warn)', ok:'var(--ok)',
-                  branch:'#8F86C9', evidence:'#B9A6E8', planned:'#D8D5E4',
-                  flow:'#C7C4DA'};
+                  branch:'#8A8886', evidence:'#C7E0F4', planned:'#EDEBE9',
+                  flow:'#E1DFDD'};
 const LN_ICON = {source:'↑', stage:'▸', store:'▤', model:'◈',
                  gate:'⚖', ok:'✓', deny:'✕', hold:'‖',
                  view:'▦', evidence:'☰', consumer:'◎',
                  planned:'○'};
-const LN_ICOC = {source:'#6D5BC7', stage:'#79748E', store:'#6D5BC7', model:'#4C63B6',
+const LN_ICOC = {source:'#0067B8', stage:'#79748E', store:'#0067B8', model:'#4C63B6',
                  gate:'#B07B20', ok:'#1D8A55', deny:'#C0335C', hold:'#B07B20',
-                 view:'#6D5BC7', evidence:'#8A5FD0', consumer:'#5B4BC4',
+                 view:'#0067B8', evidence:'#8A5FD0', consumer:'#5B4BC4',
                  planned:'#A9A5B8'};
 
 /* Two routings, because there are two kinds of edge here and drawing them the
@@ -1659,7 +1736,7 @@ async function loadLineage(){
   const marker = k => `<marker id="lnarr-${k}" viewBox="0 0 8 8" refX="7" refY="4"
       markerWidth="6" markerHeight="6" orient="auto">
       <path d="M0,0 L8,4 L0,8 z" class="ln-edge ln-${k}" stroke="none"
-        fill="${LN_ARROW[k] || '#C7C4DA'}"/>
+        fill="${LN_ARROW[k] || '#E1DFDD'}"/>
     </marker>`;
   const kinds = [...new Set(d.edges.map(e=>e.kind))];
 
